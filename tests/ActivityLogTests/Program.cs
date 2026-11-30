@@ -239,6 +239,11 @@ static async Task CheckAdminPageAsync(string root, string database, string webDl
         Check(body.Contains("1 item · Pagina 1 van 1") && body.Contains("Chatverzoek · 7 toolaanroepen")
             && body.Contains("1 mislukt") && body.Contains("record_game_session"),
             "filter op fouten laat het volledige chatverzoek zien");
+        Check(Regex.IsMatch(body, "&quot;playerId&quot;: \\d+ <span class=\"activity-id-name\">\\(Jeroen\\)</span>")
+            && Regex.IsMatch(body, "&quot;winnerPlayerIds&quot;: \\[\\s*\\d+ <span class=\"activity-id-name\">\\(Jeroen\\)</span>")
+            && body.Contains("<span class=\"activity-id-name\">(Wim)</span>")
+            && body.Contains("<span class=\"activity-id-name\">(Activiteitsspel)</span>"),
+            "speler-, winnaar- en spel-ID's tonen hun namen in de logparameters");
         var filtered = await admin.GetStringAsync("/accounts?logAccount=wim-test&logTool=get_boardgames&logStatus=Success");
         Check(filtered.Contains("Wim") && filtered.Contains("get_boardgames") && filtered.Contains("1 item")
             && !filtered.Contains("Chatverzoek"), "account- en toolfilter voor losse aanroepen");

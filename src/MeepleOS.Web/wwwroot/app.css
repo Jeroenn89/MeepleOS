@@ -1612,6 +1612,7 @@ button:hover,.button:hover {
 .activity-log dt { font-weight: 700; }
 .activity-log dd { margin: 0; overflow-wrap: anywhere; }
 .activity-log pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.activity-log .activity-id-name { color: #a33b32; font-weight: 700; }
 .activity-request-calls { list-style: none; padding: 0; margin: .75rem 0 0; }
 .activity-request-calls > li { padding: .65rem 0 .2rem; border-top: 1px solid var(--line); }
 .activity-status { margin-left: auto; color: #23633a; font-weight: 700; }

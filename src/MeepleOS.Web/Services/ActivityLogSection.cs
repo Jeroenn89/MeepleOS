@@ -49,6 +49,9 @@ internal static class ActivityLogSection
                 ? requestIds.Contains(x.RequestId.Value)
                 : standaloneIds.Contains(x.Id))
             .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).ToListAsync();
+        var playerNames = await db.Players.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name);
+        var boardgameNames = await db.Boardgames.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name);
+        var expansionNames = await db.GameExpansions.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Name);
         var callsByRequest = rows.ToLookup(x => (x.AccountId, x.RequestId, StandaloneId: x.RequestId == null ? x.Id : 0));
         var accounts = await allLogs.GroupBy(x => new { x.AccountId, x.AccountName })
             .Select(x => new { x.Key.AccountId, x.Key.AccountName }).OrderBy(x => x.AccountName).ToListAsync();
@@ -114,17 +117,53 @@ internal static class ActivityLogSection
             try
             {
                 using var document = JsonDocument.Parse(log.Parameters);
-                formatted = JsonSerializer.Serialize(document.RootElement, new JsonSerializerOptions { WriteIndented = true });
+                var json = new StringBuilder();
+                AppendJson(json, document.RootElement, 0, null);
+                formatted = json.ToString();
             }
-            catch { formatted = log.Parameters; }
+            catch (JsonException) { formatted = H(log.Parameters); }
             var date = Date(log);
             html.Append($$"""
                 <details><summary><time>{{date}}</time><strong>{{H(log.AccountName)}}</strong><span>{{H(log.ToolName)}}</span><span class="activity-status {{(log.Status == "Failed" ? "activity-failed" : "")}}">{{H(log.Status)}}</span></summary>
                 <dl><dt>Accountnaam</dt><dd>{{H(log.AccountName)}}</dd><dt>AccountId</dt><dd>{{H(log.AccountId)}}</dd>
-                <dt>ToolName</dt><dd>{{H(log.ToolName)}}</dd><dt>Parameters</dt><dd><pre>{{H(formatted)}}</pre></dd>
+                <dt>ToolName</dt><dd>{{H(log.ToolName)}}</dd><dt>Parameters</dt><dd><pre>{{formatted}}</pre></dd>
                 <dt>Status</dt><dd>{{H(log.Status)}}</dd><dt>Foutmelding</dt><dd>{{H(log.ErrorMessage ?? "—")}}</dd>
                 <dt>Datum en tijd</dt><dd>{{date}}</dd></dl></details>
                 """);
+        }
+
+        void AppendJson(StringBuilder output, JsonElement value, int depth, string? propertyName)
+        {
+            if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+            {
+                var isObject = value.ValueKind == JsonValueKind.Object;
+                output.Append(isObject ? '{' : '[');
+                var items = isObject
+                    ? value.EnumerateObject().Select(x => (Name: (string?)x.Name, Value: x.Value)).ToArray()
+                    : value.EnumerateArray().Select(x => (Name: (string?)null, Value: x)).ToArray();
+                for (var i = 0; i < items.Length; i++)
+                {
+                    output.Append('\n').Append(' ', (depth + 1) * 2);
+                    if (isObject) output.Append(H(JsonSerializer.Serialize(items[i].Name))).Append(": ");
+                    AppendJson(output, items[i].Value, depth + 1, items[i].Name ?? propertyName);
+                    if (i < items.Length - 1) output.Append(',');
+                }
+                if (items.Length > 0) output.Append('\n').Append(' ', depth * 2);
+                output.Append(isObject ? '}' : ']');
+                return;
+            }
+
+            output.Append(H(value.GetRawText()));
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var id)) return;
+            var names = propertyName switch
+            {
+                "playerId" or "winnerPlayerIds" => playerNames,
+                "boardGameId" => boardgameNames,
+                "expansionIds" or "gameExpansionId" => expansionNames,
+                _ => null
+            };
+            if (names != null && names.TryGetValue(id, out var name))
+                output.Append(" <span class=\"activity-id-name\">(").Append(H(name)).Append(")</span>");
         }
     }
 }
