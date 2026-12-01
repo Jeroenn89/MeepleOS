@@ -1070,6 +1070,7 @@ button:hover,.button:hover {
 .dashboard-year-actions a { padding-bottom: .45rem; font-weight: 700; white-space: nowrap; }
 .recent-sessions p { margin: 0 0 1.25rem; line-height: 1.5; }
 .recent-sessions small { color: var(--muted); }
+.dashboard-winner-name { color: #A66400; font-weight: 800; }
 .ranking-filter {
     display: flex;
     align-items: end;

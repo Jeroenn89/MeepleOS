@@ -57,7 +57,13 @@ else
                     <p>
                         <a href="/sessions/@session.Id">@session.BoardGameName</a>
                         · @session.PlayedAt.ToString("dd-MM-yyyy")<br>
-                        <small>@string.Join(", ", session.Players.Select(player => player.PlayerName))</small>
+                        <small>@for (var index = 0; index < session.Players.Count; index++)
+                        {
+                            var player = session.Players[index];
+                            if (index > 0) { <text>, </text> }
+                            if (player.IsWinner) { <span class="dashboard-winner-name">@player.PlayerName</span> }
+                            else { @player.PlayerName }
+                        }</small>
                     </p>
                 }
             }
