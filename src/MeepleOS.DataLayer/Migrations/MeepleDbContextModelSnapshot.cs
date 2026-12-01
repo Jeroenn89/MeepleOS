@@ -25,6 +25,9 @@ namespace MeepleOS.DataLayer.Migrations
                     b.Property<int>("BoardGameId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsOwned")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("AccountId", "BoardGameId");
 
                     b.HasIndex("BoardGameId");

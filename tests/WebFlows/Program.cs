@@ -56,6 +56,14 @@ try
     await players.UpdateAsync(pallas.Id, "Roan");
     await boardgames.UpdateAsync(game.Id, JsonSerializer.SerializeToElement(new { estimatedMinutes = 50 }));
     Check((await boardgames.GetAllAsync()).Single().EstimatedMinutes == 50, "bordspel wijzigen");
+    Check(!(await boardgames.RemoveFromCollectionAsync(game.Id)).IsOwned
+        && !(await boardgames.GetAllAsync()).Single().IsOwned
+        && (await boardgames.GetCollectionAsync()).Count == 0
+        && (await sessions.GetAllAsync(game.Id)).Count == 3,
+        "bezit uitzetten behoudt spel en potjes");
+    Check((await boardgames.AddToCollectionAsync(game.Id)).IsOwned
+        && (await boardgames.GetCollectionAsync()).Single().Id == game.Id,
+        "bezit weer aanzetten");
     await using (var db = await factory.CreateDbContextAsync())
     {
         db.Users.Add(new MeepleUser { Id = "roan-account", UserName = "roan" });
@@ -151,6 +159,14 @@ try
     }
     await sessions.DeleteAsync(session.Id); await sessions.DeleteAsync(automatic.Id); await sessions.DeleteAsync(explicitWinner.Id); await expansions.DeleteAsync(expansion.Id); await players.DeleteAsync(pallas.Id); await players.DeleteAsync(legacyPlayer.Id); await players.DeleteAsync(lowercasePlayer.Id); await boardgames.DeleteAsync(game.Id);
     Check((await sessions.GetAllAsync()).Count == 0, "verwijderen");
+    var unplayed = await boardgames.AddAsync("Ongespeeld", 1, 4, 30);
+    await boardgames.RemoveFromCollectionAsync(unplayed.Id);
+    Check((await boardgames.GetAllAsync()).Single() is { IsOwned: false }
+        && (await boardgames.GetCollectionAsync()).Count == 0,
+        "ongespeeld bordspel blijft zichtbaar zonder bezit");
+    Check((await boardgames.AddToCollectionAsync(unplayed.Id)).IsOwned,
+        "ongespeeld bordspel kan weer in bezit");
+    await boardgames.DeleteAsync(unplayed.Id);
     Console.WriteLine("WebFlows: toevoegen, lezen, filteren, profielen, wijzigen en verwijderen geslaagd; alleen tijdelijke database.");
 }
 finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); foreach (var suffix in new[] { "", "-wal", "-shm" }) if (File.Exists(path + suffix)) File.Delete(path + suffix); }

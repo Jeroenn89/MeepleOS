@@ -4,17 +4,25 @@
 }
 else
 {
-    <div class="bars" role="img" aria-label="Staafdiagram">
+    <div class="bars" role="@(LinkForItem is null ? "img" : null)" aria-label="Staafdiagram">
         @foreach (var item in Items)
         {
-            <div class="bar-row">
-                <span>@ReadableLabel(item.Label)</span>
-                <div class="bar-track">
-                    <div class="bar-fill" style="width:@(100.0 * item.Value / Items.Max(x => x.Value))%">
-                    </div>
+            @if (LinkForItem is { } linkForItem)
+            {
+                <a class="bar-row bar-row-link" href="@linkForItem(item)">
+                    <span>@ReadableLabel(item.Label)</span>
+                    <div class="bar-track"><div class="bar-fill" style="width:@(100.0 * item.Value / Items.Max(x => x.Value))%"></div></div>
+                    <b>@item.Value</b>
+                </a>
+            }
+            else
+            {
+                <div class="bar-row">
+                    <span>@ReadableLabel(item.Label)</span>
+                    <div class="bar-track"><div class="bar-fill" style="width:@(100.0 * item.Value / Items.Max(x => x.Value))%"></div></div>
+                    <b>@item.Value</b>
                 </div>
-                <b>@item.Value</b>
-            </div>
+            }
         }
     </div>
 }

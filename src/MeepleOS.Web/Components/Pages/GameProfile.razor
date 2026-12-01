@@ -18,22 +18,27 @@ else
     <header class="profile-hero game-profile-hero">
         <div>
             <span class="profile-eyebrow">Bordspelprofiel</span>
-            <h1>@game.Name</h1>
-            @if (!game.IsOwned) { <span class="ownership-tag">Niet in bezit</span> }
+            <div class="game-profile-title">
+                <h1>@game.Name</h1>
+                <span class="ownership-tag @(game.IsOwned ? "ownership-tag-hidden" : "")">Niet in bezit</span>
+            </div>
             <div class="game-profile-facts">
                 <span>@game.MinPlayers–@(game.MaxPlayers?.ToString() ?? "∞") spelers</span>
                 <span>Circa @game.EstimatedMinutes minuten</span>
                 <span>@expansions.Count @(expansions.Count == 1 ? "uitbreiding" : "uitbreidingen")</span>
             </div>
         </div>
-        @if (!game.IsOwned)
-        {
-            <button type="button" disabled="@addingToCollection" @onclick="AddToCollection">Toevoegen aan mijn collectie</button>
-        }
-        else
-        {
-            <a class="button secondary" href="/statistics">Bekijk statistieken</a>
-        }
+        <div class="game-profile-actions">
+            <button type="button" class="ownership-switch @(game.IsOwned ? "is-owned" : "")"
+                    role="switch" aria-checked="@game.IsOwned" aria-label="In mijn collectie"
+                    disabled="@updatingCollection" @onclick="ToggleCollection">
+                <span class="ownership-switch-label">In mijn collectie</span>
+                <span class="ownership-switch-track" aria-hidden="true"><span class="ownership-switch-thumb"></span></span>
+                <span class="ownership-switch-state" aria-hidden="true">@(game.IsOwned ? "Ja" : "Nee")</span>
+            </button>
+            <a class="button secondary" href="/manage?boardGameId=@game.Id">Potje invoeren</a>
+            <a class="button secondary" href="/statistics?gameId=@game.Id">Bekijk statistieken</a>
+        </div>
     </header>
     @if (collectionError is not null) { <p role="alert">@collectionError</p> }
 

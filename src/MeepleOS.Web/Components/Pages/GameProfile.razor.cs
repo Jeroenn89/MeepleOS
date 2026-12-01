@@ -9,7 +9,7 @@ public partial class GameProfile
     [Parameter] public int Id { get; set; }
 
     private BoardgameResult? game;
-    private bool addingToCollection;
+    private bool updatingCollection;
     private string? collectionError;
     private List<GameSessionResult> history = [];
     private List<GameExpansionResult> expansions = [];
@@ -49,13 +49,18 @@ public partial class GameProfile
             .ToList();
     }
 
-    private async Task AddToCollection()
+    private async Task ToggleCollection()
     {
-        if (game is null || game.IsOwned || addingToCollection) return;
-        addingToCollection = true;
+        if (game is null || updatingCollection) return;
+        updatingCollection = true;
         collectionError = null;
-        try { game = await Games.AddToCollectionAsync(game.Id); }
-        catch (Exception) { collectionError = "Toevoegen aan je collectie is niet gelukt."; }
-        finally { addingToCollection = false; }
+        try
+        {
+            game = game.IsOwned
+                ? await Games.RemoveFromCollectionAsync(game.Id)
+                : await Games.AddToCollectionAsync(game.Id);
+        }
+        catch (Exception) { collectionError = "Bijwerken van je collectie is niet gelukt."; }
+        finally { updatingCollection = false; }
     }
 }

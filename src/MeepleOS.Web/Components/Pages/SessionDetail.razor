@@ -23,7 +23,7 @@ else
                 <p>@session.Players.Count @(session.Players.Count == 1 ? "deelnemer" : "deelnemers") · @session.Players.Count(player => player.IsWinner) @(session.Players.Count(player => player.IsWinner) == 1 ? "winnaar" : "winnaars")</p>
             </div>
         </div>
-        <a class="button secondary" href="/manage">Wijzigen of verwijderen</a>
+        <a class="button secondary" href="/manage?sessionId=@session.Id">Wijzigen of verwijderen</a>
     </header>
 
     <div class="profile-grid session-detail-grid">

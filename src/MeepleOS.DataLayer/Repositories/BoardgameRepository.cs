@@ -19,8 +19,11 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
             game = new Boardgame { Name = name, MinPlayers = minPlayers, MaxPlayers = maxPlayers, EstimatedMinutes = estimatedMinutes };
             db.Boardgames.Add(game);
         }
-        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == game.Id))
+        var collection = await db.AccountBoardgames.FirstOrDefaultAsync(x => x.AccountId == accountId && x.BoardGameId == game.Id);
+        if (collection is null)
             db.AccountBoardgames.Add(new AccountBoardgame { AccountId = accountId, BoardGame = game });
+        else
+            collection.IsOwned = true;
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
@@ -37,7 +40,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
                 || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id))
             .OrderBy(x => x.Name)
             .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes,
-                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)))
+                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned)))
             .ToListAsync();
     }
 
@@ -46,7 +49,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.Boardgames.AsNoTracking()
-            .Where(x => db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id))
+            .Where(x => db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned))
             .OrderBy(x => x.Name)
             .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes))
             .ToListAsync();
@@ -59,7 +62,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         var matches = await db.Boardgames.AsNoTracking()
             .Where(x => EF.Functions.Collate(x.Name, "NOCASE") == name)
             .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes,
-                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)))
+                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned)))
             .Take(2).ToListAsync();
         if (matches.Count > 1)
             throw new InvalidOperationException($"Er staan meerdere bordspellen met de titel {name} in de catalogus.");
@@ -74,12 +77,27 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
             (db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)
                 || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id)));
         if (game is null) return null;
-        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == id))
+        var collection = await db.AccountBoardgames.FirstOrDefaultAsync(x => x.AccountId == accountId && x.BoardGameId == id);
+        if (collection is null)
         {
             db.AccountBoardgames.Add(new AccountBoardgame { AccountId = accountId, BoardGameId = id });
-            await db.SaveChangesAsync();
         }
+        else collection.IsOwned = true;
+        await db.SaveChangesAsync();
         return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes);
+    }
+
+    public async Task<BoardgameResult?> RemoveFromCollectionAsync(int id)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var collection = await db.AccountBoardgames.Include(x => x.BoardGame)
+            .SingleOrDefaultAsync(x => x.AccountId == accountId && x.BoardGameId == id);
+        if (collection is null) return null;
+        collection.IsOwned = false;
+        await db.SaveChangesAsync();
+        var game = collection.BoardGame;
+        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, false);
     }
 
     public async Task<BoardgameResult?> GetByIdAsync(int id)
@@ -91,7 +109,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
             .Where(x => x.Id == id && (db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)
                 || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id)))
             .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes,
-                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)))
+                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned)))
             .SingleOrDefaultAsync();
     }
 

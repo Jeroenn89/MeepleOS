@@ -7,6 +7,12 @@ namespace MeepleOS.Web.Components.Pages;
 
 public partial class Manage
 {
+    [Parameter, SupplyParameterFromQuery(Name = "sessionId")]
+    public int? SelectedSessionId { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "boardGameId")]
+    public int? NewSessionBoardGameId { get; set; }
+
     private List<BoardgameResult> games = [];
     private List<GameExpansionResult> expansions = [];
     private List<PlayerResult> players = [];
@@ -125,7 +131,21 @@ public partial class Manage
         sessionGameSearch = games.First(game => game.Id == id).Name;
     }
 
-    protected override async Task OnInitializedAsync() => await Reload();
+    protected override async Task OnInitializedAsync()
+    {
+        await Reload();
+        if (SelectedSessionId is int selectedId && sessions.Any(session => session.Id == selectedId))
+        {
+            editSessionId = selectedId;
+            LoadSession();
+            openSection = 3;
+        }
+        else if (NewSessionBoardGameId is int boardGameId && games.Any(game => game.Id == boardGameId))
+        {
+            ChooseSessionGame(boardGameId);
+            openSection = 3;
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

@@ -82,4 +82,7 @@ public partial class Home
     }
 
     private static string MonthName(int month) => Dutch.DateTimeFormat.GetMonthName(month);
+
+    private string MonthStatisticsHref(ChartItem item) =>
+        $"/statistics?period=month&year={monthChartYear}&month={item.Label[5..]}";
 }

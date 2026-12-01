@@ -6,4 +6,5 @@ public sealed class AccountBoardgame
     public MeepleUser Account { get; set; } = null!;
     public int BoardGameId { get; set; }
     public Boardgame BoardGame { get; set; } = null!;
+    public bool IsOwned { get; set; } = true;
 }

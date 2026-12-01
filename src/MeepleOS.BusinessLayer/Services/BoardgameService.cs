@@ -45,6 +45,13 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
             ?? throw new ArgumentException("Het bordspel is niet beschikbaar voor dit account.", nameof(id));
     }
 
+    public async Task<BoardgameResult> RemoveFromCollectionAsync(int id)
+    {
+        if (id < 1) throw new ArgumentException("Geef een geldig bordspel-ID op.", nameof(id));
+        return await boardgames.RemoveFromCollectionAsync(id)
+            ?? throw new ArgumentException("Het bordspel is niet beschikbaar voor dit account.", nameof(id));
+    }
+
     public async Task<BoardgameResult> UpdateAsync(int id, JsonElement changes)
     {
         if (id < 1)

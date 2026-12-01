@@ -29,17 +29,20 @@ else
                 <h2>Potjes per maand</h2>
                 @if (years.Length > 0)
                 {
-                    <label>Jaar
-                        <select @bind="monthChartYear">
-                            @foreach (var year in years)
-                            {
-                                <option value="@year">@year</option>
-                            }
-                        </select>
-                    </label>
+                    <div class="dashboard-year-actions">
+                        <label>Jaar
+                            <select @bind="monthChartYear">
+                                @foreach (var year in years)
+                                {
+                                    <option value="@year">@year</option>
+                                }
+                            </select>
+                        </label>
+                        <a href="@($"/statistics?period=year&year={monthChartYear}")" aria-label="Bekijk statistieken voor @monthChartYear">@monthChartYear →</a>
+                    </div>
                 }
             </div>
-            <BarChart Items="MonthBars" />
+            <BarChart Items="MonthBars" LinkForItem="MonthStatisticsHref" />
         </section>
         <section class="card recent-sessions">
             <h2>Recente potjes</h2>

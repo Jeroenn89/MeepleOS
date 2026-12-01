@@ -7,6 +7,7 @@ namespace MeepleOS.Web.Components;
 public partial class BarChart
 {
     [Parameter] public List<ChartItem> Items { get; set; } = [];
+    [Parameter] public Func<ChartItem, string>? LinkForItem { get; set; }
 
     private static string ReadableLabel(string label)
     {

@@ -1,11 +1,27 @@
 using System.Globalization;
 using MeepleOS.BusinessLayer.Services;
 using MeepleOS.Web.Services;
+using Microsoft.AspNetCore.Components;
 
 namespace MeepleOS.Web.Components.Pages;
 
 public partial class Statistics
 {
+    [Parameter, SupplyParameterFromQuery(Name = "gameId")]
+    public int? SelectedGameId { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "playerId")]
+    public int? SelectedPlayerId { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "period")]
+    public string? SelectedPeriod { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "year")]
+    public int? SelectedYear { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "month")]
+    public int? SelectedMonth { get; set; }
+
     private List<BoardgameResult> games = [];
     private Dictionary<int, int> minutesByGame = [];
     private List<PlayerResult> players = [];
@@ -57,9 +73,19 @@ public partial class Statistics
 
     protected override async Task OnInitializedAsync()
     {
+        if (SelectedYear is >= 1 and <= 9999)
+            year = SelectedYear.Value;
+        if (SelectedMonth is >= 1 and <= 12)
+            month = SelectedMonth.Value;
+        if (SelectedPeriod is "month" or "year")
+            period = SelectedPeriod;
         games = await Games.GetAllAsync();
+        if (SelectedGameId is int selectedId && games.Any(game => game.Id == selectedId))
+            gameId = selectedId;
         minutesByGame = games.ToDictionary(game => game.Id, game => game.EstimatedMinutes);
         players = await Players.GetAllAsync();
+        if (SelectedPlayerId is int selectedPlayerId && players.Any(player => player.Id == selectedPlayerId))
+            playerId = selectedPlayerId;
         await Apply();
     }
 

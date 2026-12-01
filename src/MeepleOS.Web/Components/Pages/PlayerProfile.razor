@@ -23,7 +23,7 @@ else
                 <p>@(history.Count == 0 ? "Nog geen potjes geregistreerd" : $"Speelt mee sinds {history.Min(session => session.PlayedAt).ToString("dd-MM-yyyy")}")</p>
             </div>
         </div>
-        <a class="button secondary" href="/statistics">Bekijk statistieken</a>
+        <a class="button secondary" href="/statistics?playerId=@player.Id">Bekijk statistieken</a>
     </header>
 
     <section class="profile-metrics" aria-label="Spelercijfers">
