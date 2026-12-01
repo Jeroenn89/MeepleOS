@@ -18,6 +18,8 @@ internal static class AuthPage
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
                 <link rel="stylesheet" href="/app.css">
+                <link rel="stylesheet" href="/theme.css">
+                <script src="/theme.js"></script>
                 <link rel="icon" type="image/png" href="/meepleos-logo.png">
             </head>
             <body class="auth-body">

@@ -66,12 +66,13 @@ html[data-theme="dark"] {
 }
 
 html[data-theme="dark"] body {
+    position: relative;
     background: var(--paper);
     color: var(--ink);
 }
 html[data-theme="dark"] body::before {
     content: "";
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: 0;
     pointer-events: none;
@@ -79,9 +80,13 @@ html[data-theme="dark"] body::before {
     filter: brightness(0) invert(1);
     opacity: .48;
 }
-html[data-theme="dark"] .shell { position: relative; z-index: 1; }
+html[data-theme="dark"] :is(.shell, .auth-header, .auth-main, .admin-shell) { position: relative; z-index: 1; }
 @media (max-width: 700px) {
-    html[data-theme="dark"] body::before { background-image: url('/meeple-pattern-mobile.svg?v=1'); background-size: 100% auto; }
+    html[data-theme="dark"] body::before {
+        background-image: url('/meeple-pattern-mobile.svg?v=5');
+        background-size: 100% auto;
+        opacity: .7;
+    }
 }
 html[data-theme="dark"] a { color: var(--accent); }
 html[data-theme="dark"] :is(.game-collection-card, .session-card, .bar-row-link, .profile-record-list a, .profile-score-list a) { color: var(--ink); }
@@ -198,6 +203,7 @@ html[data-theme="dark"] .admin-body .account-list article,
 html[data-theme="dark"] .admin-log-view .activity-log article { background: var(--surface); box-shadow: 0 8px 20px #0005; }
 html[data-theme="dark"] .admin-title-icon,
 html[data-theme="dark"] .admin-tile-icon { background: linear-gradient(135deg, #51402D, #745737); }
+html[data-theme="dark"] .admin-title-icon img { filter: brightness(0) invert(1); opacity: .9; }
 html[data-theme="dark"] .admin-tabs a.active,
 html[data-theme="dark"] .account-create-cta,
 html[data-theme="dark"] .admin-log-link { background: linear-gradient(130deg, #9D713D, #77532D); color: #FFF2DA; }

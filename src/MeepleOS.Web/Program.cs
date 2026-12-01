@@ -111,7 +111,6 @@ app.MapPost("/login", async (HttpContext context, IAntiforgery antiforgery, Sign
 }).AllowAnonymous();
 app.MapGet("/change-password", (HttpContext context, IAntiforgery antiforgery) =>
 {
-    context.Response.Headers.CacheControl = "no-store";
     var token = WebUtility.HtmlEncode(antiforgery.GetAndStoreTokens(context).RequestToken);
     var message = context.Request.Query.ContainsKey("changed") ? "<p class=\"auth-message auth-success\" role=\"status\">Je wachtwoord is gewijzigd.</p>" :
         context.Request.Query.ContainsKey("mismatch") ? "<p class=\"auth-message auth-error\" role=\"alert\">De nieuwe wachtwoorden komen niet overeen.</p>" :
