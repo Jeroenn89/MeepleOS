@@ -1,0 +1,223 @@
+/* Theme controls are shared by the desktop and mobile navigation. */
+html.theme-reveal::view-transition-image-pair(root) { isolation: auto; }
+html.theme-reveal::view-transition-old(root),
+html.theme-reveal::view-transition-new(root) { display: block; animation: none; mix-blend-mode: normal; }
+
+.site-head .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: .5rem .65rem;
+    border: 1px solid currentColor;
+    border-radius: .35rem;
+    background: transparent;
+    color: var(--nav-text);
+    line-height: 1;
+}
+.site-head .theme-toggle svg { display: block; width: 21px; height: 21px; flex: none; }
+.site-head .theme-toggle:hover { background: #6A4D32; color: var(--nav-text); }
+.site-head .theme-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.site-head .theme-toggle .theme-icon-sun, .mobile-theme-label { display: none; }
+html[data-theme="dark"] .site-head .theme-toggle .theme-icon-moon { display: none; }
+html[data-theme="dark"] .site-head .theme-toggle .theme-icon-sun { display: block; }
+@media (max-width: 1180px) {
+    .site-head .mobile-menu nav .theme-toggle { min-height: 48px; background: #674B32; border: 0; font-size: 1rem; }
+    .site-head .mobile-menu nav .mobile-theme-label { display: inline; }
+    html[data-theme="dark"] .site-head .mobile-menu nav .theme-toggle { background: #43382C; }
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #191714;
+    --surface: #2A2722;
+    --ink: #F2E9DA;
+    --muted: #C4B7A4;
+    --nav: #211C18;
+    --nav-text: #FAEED9;
+    --gold: #D6A75F;
+    --accent: #E1B46E;
+    --accent-strong: #EFC580;
+    --accent-light: #D4A968;
+    --surface-deep: #3A342C;
+    --surface-soft: #302B25;
+    --chart: #E7BE7C;
+    --wheel-1: #805A3D;
+    --wheel-2: #986839;
+    --wheel-3: #7A6542;
+    --wheel-4: #A26647;
+    --wheel-5: #675043;
+    --wheel-6: #897449;
+    --wheel-7: #786347;
+    --wheel-8: #94704B;
+    --line: #6A5948;
+    --line-soft: #4C4136;
+    --focus: #F4CD82;
+    --bs-body-color: var(--ink);
+    --bs-body-bg: var(--paper);
+    --bs-secondary-color: var(--muted);
+    --bs-emphasis-color: var(--ink);
+    --bs-heading-color: var(--ink);
+    --bs-border-color: var(--line);
+    --bs-card-color: var(--ink);
+    --bs-card-bg: var(--surface);
+}
+
+html[data-theme="dark"] body {
+    background: var(--paper);
+    color: var(--ink);
+}
+html[data-theme="dark"] body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: url('/meeple-pattern.svg?v=6') repeat 0 0 / 1600px 900px;
+    filter: brightness(0) invert(1);
+    opacity: .48;
+}
+html[data-theme="dark"] .shell { position: relative; z-index: 1; }
+@media (max-width: 700px) {
+    html[data-theme="dark"] body::before { background-image: url('/meeple-pattern-mobile.svg?v=1'); background-size: 100% auto; }
+}
+html[data-theme="dark"] a { color: var(--accent); }
+html[data-theme="dark"] :is(.game-collection-card, .session-card, .bar-row-link, .profile-record-list a, .profile-score-list a) { color: var(--ink); }
+html[data-theme="dark"] .profile-hero h1 a { color: inherit; }
+html[data-theme="dark"] :is(.auth-card h1, .account-create summary, .account-list summary, .account-list h2, .activity-log h2, .activity-log summary strong) { color: var(--ink); }
+html[data-theme="dark"] .site-head { background: var(--nav); }
+html[data-theme="dark"] .site-head .theme-toggle:hover { background: #43382C; }
+html[data-theme="dark"] .site-head a,
+html[data-theme="dark"] .site-head .account-menu summary { color: var(--nav-text); }
+html[data-theme="dark"] .site-head nav a:hover,
+html[data-theme="dark"] .account-menu[open] summary,
+html[data-theme="dark"] .account-menu summary:hover,
+html[data-theme="dark"] .account-menu-items button:hover { background: #43382C; }
+html[data-theme="dark"] .site-head nav a.active { background: #5B482F; }
+html[data-theme="dark"] .site-head .chat-link { background: #54402C; }
+html[data-theme="dark"] .site-head .chat-link:hover,
+html[data-theme="dark"] .site-head .chat-link.active { background: #755632; }
+html[data-theme="dark"] .site-head .mobile-menu nav { background: var(--nav); }
+html[data-theme="dark"] .site-head .mobile-menu nav a { background: #43382C; }
+html[data-theme="dark"] .site-head .mobile-menu nav a.active { background: #705333; }
+html[data-theme="dark"] .mobile-menu-toggle { border-color: var(--line); }
+html[data-theme="dark"] .mobile-menu-toggle:hover { background: #43382C; }
+
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .metrics > div { color: var(--ink); box-shadow: 2px 3px 0 #0005; }
+html[data-theme="dark"] .game-collection-card { border-color: var(--line); box-shadow: 3px 4px 0 #0005; }
+html[data-theme="dark"] .game-collection-card:hover,
+html[data-theme="dark"] .game-collection-card:focus-visible { box-shadow: 6px 9px 0 #0007, 8px 12px 16px #0005; }
+html[data-theme="dark"] .game-collection-card h2 { color: var(--ink); }
+html[data-theme="dark"] .game-collection-plays strong { color: var(--accent); }
+html[data-theme="dark"] .game-card-fold::after { background: linear-gradient(135deg, #4E4437 45%, #8C7352 49%, #655541 54%); }
+html[data-theme="dark"] .game-card-tape::after { background: #B28D5980; }
+html[data-theme="dark"] .game-card-stamp::after { border-color: #C8A56B80; color: #C8A56B80; }
+html[data-theme="dark"] .game-card-scribble::after { background: repeating-linear-gradient(163deg, transparent 0 5px, #D0B38250 5px 6px, transparent 6px 11px); }
+html[data-theme="dark"] .player-rank-1 { background: #5A462A; color: #F2D28C; }
+html[data-theme="dark"] .player-rank-2 { background: #494640; color: #DDD2C0; }
+html[data-theme="dark"] .player-rank-3 { background: #503B32; color: #E8B895; }
+html[data-theme="dark"] .session-card:hover,
+html[data-theme="dark"] .session-card:focus-visible { box-shadow: 0 6px 18px #0006; }
+
+html[data-theme="dark"] .filters,
+html[data-theme="dark"] .statistics-filter-panel { background: var(--surface-deep); }
+html[data-theme="dark"] input:not([type=checkbox]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { border-color: var(--line); background: #24211D; color: var(--ink); }
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #AC9F8E; opacity: 1; }
+html[data-theme="dark"] :where(button:not(.theme-toggle):not(.manage-section-toggle):not(.mobile-menu-toggle), .button) { background: #8C622F; color: #FFF4DE; }
+html[data-theme="dark"] :where(button:not(.theme-toggle):not(.manage-section-toggle):not(.mobile-menu-toggle):hover, .button:hover) { background: #AD7B3D; color: #FFF8E9; }
+html[data-theme="dark"] .secondary,
+html[data-theme="dark"] .profile-hero .button.secondary { background: #D2A565; color: #231C16; }
+html[data-theme="dark"] .secondary:hover,
+html[data-theme="dark"] .profile-hero .button.secondary:hover { background: #EDC17F; color: #231C16; }
+html[data-theme="dark"] .danger { background: #9D4644; color: #FFF2E8; }
+html[data-theme="dark"] .danger:hover { background: #BA5855; }
+html[data-theme="dark"] .collection-view-toolbar button,
+html[data-theme="dark"] .line-chart-toolbar .line-zoom,
+html[data-theme="dark"] .playtime-unit-switch button,
+html[data-theme="dark"] .wheel-popup-close,
+html[data-theme="dark"] .manage-game-results button { background: var(--surface-deep); color: var(--ink); }
+html[data-theme="dark"] .collection-view-toolbar button.selected,
+html[data-theme="dark"] .line-chart-toolbar .line-zoom.selected,
+html[data-theme="dark"] .playtime-unit-switch button.selected { background: var(--gold); color: #241C15; }
+html[data-theme="dark"] .manage-existing,
+html[data-theme="dark"] .manage-actions { background: var(--surface-soft); }
+html[data-theme="dark"] .manage-game-results,
+html[data-theme="dark"] .manage-page .participant,
+html[data-theme="dark"] .manage-page .choice-grid label { background: var(--surface-deep); }
+html[data-theme="dark"] .manage-dialog-eyebrow { color: #F1A399; }
+html[data-theme="dark"] .error,
+html[data-theme="dark"] .auth-error { background: #512B2B; border-color: #AD5B55; color: #FFE2DD; }
+html[data-theme="dark"] .auth-success { background: #2E452F; border-color: #6B9B68; color: #E1F2D8; }
+
+html[data-theme="dark"] .chat-paper,
+html[data-theme="dark"] .chat-compose-paper textarea,
+html[data-theme="dark"] .play-line-chart,
+html[data-theme="dark"] .line-chart-overview {
+    border-color: var(--line);
+    background-color: #2C2B29;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 30px, #9BB2BD18 30px 31px);
+    color: var(--ink);
+    box-shadow: 3px 4px 0 #0005;
+}
+html[data-theme="dark"] .chat-paper { background-image: linear-gradient(90deg, transparent 0 3.2rem, #B4726445 3.2rem calc(3.2rem + 1px), transparent calc(3.2rem + 1px)), repeating-linear-gradient(to bottom, transparent 0 30px, #9BB2BD18 30px 31px); }
+html[data-theme="dark"] .chat-paper::before { background: #A3815980; }
+html[data-theme="dark"] .chat-message { color: var(--ink); border-bottom-color: var(--line); }
+html[data-theme="dark"] .chat-message > b,
+html[data-theme="dark"] .chat-empty-note,
+html[data-theme="dark"] .chat-thinking-indicator,
+html[data-theme="dark"] .chat-compose-pencil,
+html[data-theme="dark"] .chat-writing-pencil { color: var(--muted); }
+html[data-theme="dark"] .chat-question-example { color: #B5A99A; }
+html[data-theme="dark"] .chat-message.user > b { color: #A9C6BD; }
+html[data-theme="dark"] .chat-confirm { background: var(--surface-deep); box-shadow: 3px 4px 0 #0005; }
+html[data-theme="dark"] .chart-peak-arrow { stroke: var(--muted); }
+html[data-theme="dark"] .chart-peak-note { color: var(--ink); }
+html[data-theme="dark"] .line-chart-selection { border-color: var(--gold); background: #D6A75F20; }
+html[data-theme="dark"] .chart-grid-line { stroke: var(--line-soft); }
+html[data-theme="dark"] .bar-fill { background: var(--gold); }
+
+html[data-theme="dark"] .game-card-not-owned { background: #27413C; border-color: #628E80; box-shadow: 3px 4px 0 #0005; }
+html[data-theme="dark"] .game-card-not-owned:hover { border-color: #9BC2B2; }
+html[data-theme="dark"] .ownership-tag { background: #477A6B; color: #F5FFF8; }
+html[data-theme="dark"] .ownership-switch { border-color: var(--line); background: var(--surface-deep); color: var(--ink); }
+html[data-theme="dark"] .ownership-switch:hover { background: #494137; color: var(--ink); }
+html[data-theme="dark"] .ownership-switch-track { background: #6D665E; }
+html[data-theme="dark"] .ownership-switch.is-owned .ownership-switch-track { background: #5C9B87; }
+html[data-theme="dark"] .dashboard-winner-name { color: #F2C474; }
+
+html[data-theme="dark"] .admin-shell,
+html[data-theme="dark"] .admin-body .account-create,
+html[data-theme="dark"] .admin-activity-card,
+html[data-theme="dark"] .admin-body .account-list article,
+html[data-theme="dark"] .admin-log-view .activity-log article { background: var(--surface); box-shadow: 0 8px 20px #0005; }
+html[data-theme="dark"] .admin-title-icon,
+html[data-theme="dark"] .admin-tile-icon { background: linear-gradient(135deg, #51402D, #745737); }
+html[data-theme="dark"] .admin-tabs a.active,
+html[data-theme="dark"] .account-create-cta,
+html[data-theme="dark"] .admin-log-link { background: linear-gradient(130deg, #9D713D, #77532D); color: #FFF2DA; }
+html[data-theme="dark"] .admin-body .account-create summary:hover,
+html[data-theme="dark"] .admin-body .account-list article summary:hover,
+html[data-theme="dark"] .admin-body .account-search,
+html[data-theme="dark"] .admin-activity-stats > div { background: var(--surface-deep); }
+html[data-theme="dark"] .admin-body .account-search input,
+html[data-theme="dark"] .admin-body .account-search select { background: #24211D; }
+html[data-theme="dark"] .account-count,
+html[data-theme="dark"] .account-avatar,
+html[data-theme="dark"] .account-role-badge,
+html[data-theme="dark"] .stat-icon { background: var(--surface-deep); color: var(--accent); }
+html[data-theme="dark"] .account-role-badge.is-admin { background: #624823; color: #F4D28E; }
+html[data-theme="dark"] .stat-icon.success { background: #304C36; color: #B4DEAB; }
+html[data-theme="dark"] .stat-icon.failure { background: #5A3030; color: #FFB8AE; }
+html[data-theme="dark"] .activity-log .activity-id-name,
+html[data-theme="dark"] .activity-failed { color: #F1A29A; }
+html[data-theme="dark"] .activity-status { color: #A8D4A2; }
+
+@media (max-width: 600px) {
+    html[data-theme="dark"] .chat-paper { background-image: linear-gradient(90deg, transparent 0 2.1rem, #B4726445 2.1rem calc(2.1rem + 1px), transparent calc(2.1rem + 1px)), repeating-linear-gradient(to bottom, transparent 0 30px, #9BB2BD18 30px 31px); }
+}
