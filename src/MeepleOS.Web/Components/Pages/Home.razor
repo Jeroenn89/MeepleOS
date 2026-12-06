@@ -38,6 +38,7 @@ else
                                 }
                             </select>
                         </label>
+                        <button type="button" class="filter-clear-button" @onclick="ResetMonthChartYear">Filters wissen</button>
                         <a href="@($"/statistics?period=year&year={monthChartYear}")" aria-label="Bekijk statistieken voor @monthChartYear">@monthChartYear →</a>
                     </div>
                 }
@@ -92,6 +93,7 @@ else
                     <label>Van <input type="date" @bind="gameFrom" /></label>
                     <label>Tot <input type="date" @bind="gameTo" /></label>
                 }
+                <button type="button" class="filter-clear-button" @onclick="ResetGameFilters">Filters wissen</button>
             </div>
             <BarChart Items="GameBars" />
         </section>
@@ -119,6 +121,7 @@ else
                     <label>Van <input type="date" @bind="winFrom" /></label>
                     <label>Tot <input type="date" @bind="winTo" /></label>
                 }
+                <button type="button" class="filter-clear-button" @onclick="ResetWinFilters">Filters wissen</button>
             </div>
             <BarChart Items="WinBars" />
         </section>

@@ -17,6 +17,7 @@ public partial class GameProfile
     private List<ChartItem> trend = [];
     private List<ChartItem> participants = [];
     private List<ChartItem> winners = [];
+    private HighScore? highestScore;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -26,6 +27,15 @@ public partial class GameProfile
 
         history = (await Sessions.GetAllAsync(boardGameId: Id))
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
+        highestScore = history
+            .SelectMany(session => session.Players
+                .Where(player => player.Score.HasValue)
+                .Select(player => new HighScore(session.Id, session.PlayedAt,
+                    player.PlayerId, player.PlayerName, player.Score!.Value)))
+            .OrderByDescending(result => result.Score)
+            .ThenBy(result => result.PlayedAt)
+            .ThenBy(result => result.SessionId)
+            .FirstOrDefault();
         expansions = await Expansions.GetAllAsync(Id);
         percentages = (await Stats.GetPlayerStatisticsAsync(boardGameId: Id))
             .Where(player => player.Plays > 0)
@@ -63,4 +73,6 @@ public partial class GameProfile
         catch (Exception) { collectionError = "Bijwerken van je collectie is niet gelukt."; }
         finally { updatingCollection = false; }
     }
+
+    private sealed record HighScore(int SessionId, DateOnly PlayedAt, int PlayerId, string PlayerName, int Score);
 }

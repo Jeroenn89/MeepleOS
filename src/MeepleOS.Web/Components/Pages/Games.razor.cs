@@ -21,6 +21,14 @@ public partial class Games
     private void ShowGrid() => viewMode = "grid";
     private void ShowNames() => viewMode = "names";
 
+    private void ResetFilters()
+    {
+        search = null;
+        players = null;
+        minutes = null;
+        showPlayedNotOwned = true;
+    }
+
     protected override async Task OnInitializedAsync()
     {
         games = await GameService.GetAllAsync();

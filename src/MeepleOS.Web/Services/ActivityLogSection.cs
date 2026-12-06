@@ -75,7 +75,8 @@ internal static class ActivityLogSection
         html.Append("</select></label><label>Status<select name=\"logStatus\">");
         html.Append(Option("", "Alle statussen", status)).Append(Option("Success", "Success", status))
             .Append(Option("Failed", "Failed", status));
-        html.Append("</select></label><button type=\"submit\">Filteren</button></form>");
+        html.Append("</select></label><button type=\"submit\">Filteren</button>")
+            .Append("<a class=\"filter-clear-button\" href=\"/admin?tab=activity\">Filters wissen</a></form>");
         html.Append($"<p class=\"account-result-count\">{count} {(count == 1 ? "item" : "items")} · Pagina {page} van {pages}</p>");
         foreach (var group in groups)
         {

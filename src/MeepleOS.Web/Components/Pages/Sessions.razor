@@ -1,6 +1,5 @@
 @page "/sessions"
 @inject GameSessionService SessionService
-@inject BoardgameService GameService
 @inject PlayerService PlayerService
 <PageTitle>Potjes · MeepleOS</PageTitle>
 <div class="sessions-heading">
@@ -31,6 +30,11 @@
             }
         </select>
     </label>
+    <label class="sessions-notes-filter">
+        <input type="checkbox" @bind="onlyWithNotes" />
+        Alleen potjes met opmerking
+    </label>
+    <button type="button" class="filter-clear-button" @onclick="ResetFilters">Filters wissen</button>
 </div>
 @if (history is null)
 {
@@ -48,7 +52,7 @@ else
     {
         <div class="card sessions-empty">
             <strong>Geen potjes gevonden</strong>
-            <p>@(history.Count == 0 ? "Er zijn nog geen potjes geregistreerd." : "Kies een ander bordspel of een andere speler.")</p>
+            <p>@(history.Count == 0 ? "Er zijn nog geen potjes geregistreerd." : "Pas de filters aan om meer potjes te zien.")</p>
         </div>
     }
     else

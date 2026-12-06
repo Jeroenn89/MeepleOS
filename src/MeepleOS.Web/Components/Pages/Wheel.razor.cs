@@ -96,6 +96,14 @@ public partial class Wheel : IDisposable
         wheelVersion++;
     }
 
+    private void ResetFilters()
+    {
+        if (spinning) return;
+        playerCount = 4;
+        maxMinutes = 90;
+        RebuildWheel();
+    }
+
     private async Task Spin()
     {
         if (spinning || wheelGames.Count == 0) return;

@@ -16,6 +16,12 @@ public partial class Players
     private void ShowGrid() => viewMode = "grid";
     private void ShowNames() => viewMode = "names";
 
+    private void ResetFilters()
+    {
+        search = null;
+        sortBy = "none";
+    }
+
     protected override async Task OnInitializedAsync()
     {
         players = await PlayerService.GetAllAsync();

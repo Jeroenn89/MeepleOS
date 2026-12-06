@@ -21,6 +21,8 @@ public partial class Home
     private int monthChartYear;
     private int gameMonth;
     private int winMonth;
+    private int defaultYear;
+    private int defaultMonth;
     private DateTime? gameFrom;
     private DateTime? gameTo;
     private DateTime? winFrom;
@@ -41,8 +43,30 @@ public partial class Home
             .Select(group => new LineChartPoint(group.Key, group.Count())).ToList();
         years = history.Select(session => session.PlayedAt.Year).Distinct().OrderDescending().ToArray();
         var latest = history.Count == 0 ? DateOnly.FromDateTime(DateTime.Today) : history.Max(session => session.PlayedAt);
+        defaultYear = latest.Year;
+        defaultMonth = latest.Month;
         gameYear = winYear = monthChartYear = latest.Year;
         gameMonth = winMonth = latest.Month;
+    }
+
+    private void ResetMonthChartYear() => monthChartYear = defaultYear;
+
+    private void ResetGameFilters()
+    {
+        gamePeriod = "all";
+        gameYear = defaultYear;
+        gameMonth = defaultMonth;
+        gameFrom = null;
+        gameTo = null;
+    }
+
+    private void ResetWinFilters()
+    {
+        winPeriod = "all";
+        winYear = defaultYear;
+        winMonth = defaultMonth;
+        winFrom = null;
+        winTo = null;
     }
 
     private List<ChartItem> MonthBars => (history ?? [])

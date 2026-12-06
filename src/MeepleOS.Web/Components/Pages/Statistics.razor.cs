@@ -165,6 +165,8 @@ public partial class Statistics
         playerId = 0;
         from = null;
         to = null;
+        rankingSort = "wins";
+        Navigation.NavigateTo("/statistics", replace: true);
         await Apply();
     }
 }

@@ -32,6 +32,7 @@ internal static class AccountsPage
                     <span class="account-search-field"><svg aria-hidden="true"><use href="#icon-search"/></svg><input id="account-query" type="search" name="q" value="{{search}}" placeholder="Zoek op gebruikersnaam..."></span>
                     <label class="visually-hidden" for="account-role">Filter op rol</label>
                     <span class="account-role-field"><svg aria-hidden="true"><use href="#icon-filter"/></svg><select id="account-role" name="role" onchange="this.form.submit()"><option value="" {{(role == "" ? "selected" : "")}}>Alle rollen</option><option value="user" {{(role == "user" ? "selected" : "")}}>Gebruikers</option><option value="admin" {{(role == "admin" ? "selected" : "")}}>Beheerders</option></select></span>
+                    <a class="filter-clear-button" href="/admin">Filters wissen</a>
                   </form>
                   <p class="account-result-count {{(accountCount > 0 ? "visually-hidden" : "")}}">{{resultLabel}}</p>
                   <div class="account-rows">{{accountRows}}</div>{{pagination}}

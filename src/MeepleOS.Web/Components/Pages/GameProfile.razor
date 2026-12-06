@@ -42,10 +42,23 @@ else
     </header>
     @if (collectionError is not null) { <p role="alert">@collectionError</p> }
 
-    <section class="profile-metrics" aria-label="Bordspelcijfers">
+    <section class="profile-metrics game-profile-metrics" aria-label="Bordspelcijfers">
         <div class="card profile-metric"><span>Gespeelde potjes</span><strong>@history.Count</strong></div>
         <div class="card profile-metric profile-time-metric"><EstimatedPlayTime Minutes="@((long)history.Count * game.EstimatedMinutes)" /></div>
         <div class="card profile-metric"><span>Laatst gespeeld</span><strong class="profile-date-value">@(history.Count == 0 ? "—" : history[0].PlayedAt.ToString("dd-MM-yyyy"))</strong></div>
+        <div class="card profile-metric game-profile-high-score">
+            <span>Hoogste score ooit</span>
+            @if (highestScore is null)
+            {
+                <strong>—</strong>
+                <small>Nog geen scores geregistreerd</small>
+            }
+            else
+            {
+                <strong>@highestScore.Score</strong>
+                <small>Door <a href="/players/@highestScore.PlayerId">@highestScore.PlayerName</a> · <a href="/sessions/@highestScore.SessionId">@highestScore.PlayedAt.ToString("dd-MM-yyyy")</a></small>
+            }
+        </div>
     </section>
 
     <div class="profile-grid">

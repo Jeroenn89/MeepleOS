@@ -3,6 +3,7 @@
 @inject BoardgameService Games
 @inject PlayerService Players
 @inject GameSessionService Sessions
+@inject NavigationManager Navigation
 
 <PageTitle>Statistieken · MeepleOS</PageTitle>
 
@@ -88,7 +89,7 @@
         </label>
         <div class="statistics-filter-actions">
             <button type="button" @onclick="Apply">Toepassen</button>
-            <button type="button" class="secondary" @onclick="ResetFilters">Wis filters</button>
+            <button type="button" class="filter-clear-button" @onclick="ResetFilters">Filters wissen</button>
         </div>
     </div>
 </section>

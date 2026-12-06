@@ -425,7 +425,7 @@ h3 {
 .player-rank-3 { background: #f1dfd0; color: #805134; }
 .player-winrate-track { position: absolute; bottom: .4rem; left: 50%; transform: translateX(-50%); display: block; width: min(70%,110px); height: 4px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
 .player-winrate-track span { display: block; height: 100%; border-radius: inherit; background: var(--gold); }
-.player-collection-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.player-collection-filters { grid-template-columns: repeat(2,minmax(0,1fr)) auto; }
 .player-collection-filters label { max-width: 360px; }
 .collection-view-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: 1.25rem 0 -.25rem; }
 .collection-view-toolbar > span { margin-right: .35rem; color: var(--muted); font-size: .85rem; font-weight: 700; }
@@ -441,6 +441,9 @@ h3 {
 .sessions-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .sessions-heading .intro { margin: 0; }
 .sessions-filters { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 1.5rem 0 2rem; }
+.sessions-notes-filter { display: flex; align-items: center; gap: .55rem; min-height: 44px; white-space: nowrap; }
+.sessions-notes-filter input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.sessions-filters .filter-clear-button { justify-self: end; }
 .sessions-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
 .sessions-list-heading h2 { margin: 0; font-size: 1.35rem; }
 .sessions-list-heading span { color: var(--muted); font-size: .9rem; }
@@ -489,7 +492,7 @@ h3 {
 }
 
 @media(max-width:700px) {
-    .game-collection-filters, .game-collection-grid { grid-template-columns: 1fr; }
+    .game-collection-filters, .player-collection-filters, .game-collection-grid { grid-template-columns: 1fr; }
     .single-column-list .game-collection-card { grid-template-columns: 1fr; gap: .75rem; }
     .collection-view-toolbar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .35rem; }
     .collection-view-toolbar > span { grid-column: 1 / -1; }
@@ -533,6 +536,11 @@ h3 {
     padding: 1rem;
     border-radius: .35rem;
 }
+
+button.filter-clear-button, a.filter-clear-button { display: inline-flex; align-items: center; justify-content: center; justify-self: start; width: auto; min-height: 32px; padding: .3rem .6rem; border: 1px solid var(--line-soft); border-radius: .35rem; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+button.filter-clear-button:hover, a.filter-clear-button:hover { border-color: var(--accent); background: var(--surface-deep); color: var(--ink); text-decoration: none; }
+button.filter-clear-button:focus-visible, a.filter-clear-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.filter-clear-button:disabled { opacity: .5; cursor: default; }
 
 label {
     display: block;
@@ -893,6 +901,10 @@ button:hover,.button:hover {
 .ownership-tag-hidden { visibility: hidden; }
 .game-profile-facts span { padding: .35rem .7rem; border: 1px solid #FFF0CE50; border-radius: 2rem; color: var(--nav-text); font-size: .82rem; }
 .profile-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .85rem; margin: 1rem 0 1.5rem; }
+.game-profile-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.game-profile-high-score small { color: var(--muted); line-height: 1.35; }
+.game-profile-high-score small a { font-weight: 700; }
+@media(max-width:1050px) { .game-profile-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .profile-metric { display: grid; align-content: center; justify-items: start; gap: .35rem; min-height: 126px; margin: 0; padding: 1.1rem 1.25rem; }
 .profile-metric > span:first-child, .profile-time-metric .playtime-metric > span { color: var(--muted); font-size: .85rem; font-weight: 700; }
 .profile-metric > strong, .profile-time-metric .playtime-metric strong { color: var(--ink); font-size: clamp(1.7rem,3vw,2.4rem); line-height: 1.1; }
@@ -984,6 +996,7 @@ button:hover,.button:hover {
 .statistics-filters { grid-template-columns: repeat(4,minmax(0,1fr)); margin: .8rem 0 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .statistics-filter-actions { display: flex; gap: .5rem; align-items: end; flex-wrap: wrap; }
 .statistics-filter-actions button { flex: 1; white-space: nowrap; }
+.statistics-filter-actions .filter-clear-button { flex: 0 0 auto; }
 .statistics-overview { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .85rem; margin: 1.5rem 0; }
 .statistics-metric { display: grid; align-content: center; gap: .3rem; min-height: 140px; margin: 0; padding: 1.15rem; }
 .statistics-metric > span { color: var(--muted); font-size: .9rem; font-weight: 700; }
@@ -1096,6 +1109,7 @@ button:hover,.button:hover {
 .dashboard-month-head select { padding: .4rem .6rem; }
 .dashboard-year-actions { display: flex; align-items: end; gap: .75rem; }
 .dashboard-year-actions a { padding-bottom: .45rem; font-weight: 700; white-space: nowrap; }
+.dashboard-year-actions .filter-clear-button { margin-bottom: .3rem; }
 .recent-sessions p { margin: 0 0 1.25rem; line-height: 1.5; }
 .recent-sessions small { color: var(--muted); }
 .dashboard-winner-name { color: #A66400; font-weight: 800; }
@@ -1109,6 +1123,7 @@ button:hover,.button:hover {
 .ranking-filter h2 { flex-basis: 100%; margin: 0; }
 .ranking-filter label { flex: 1 1 130px; }
 .ranking-filter select, .ranking-filter input { margin-top: .3rem; }
+.ranking-filter .filter-clear-button { align-self: end; }
 .dashboard-actions { justify-content: center; margin: 3rem 0 1rem; }
 .dashboard-actions .button { font-size: 1.1rem; padding: 1rem 1.5rem; }
 
@@ -1373,6 +1388,7 @@ button:hover,.button:hover {
 .wheel-filter-card { display: grid; grid-template-columns: minmax(180px,1fr) minmax(0,2fr); align-items: center; gap: 1.5rem; margin-bottom: 1.5rem; padding: 1.3rem; }
 .wheel-filter-intro h2 { margin: 0 0 .3rem; }
 .wheel-filter-intro p { margin: 0; color: var(--muted); font-size: .9rem; }
+.wheel-filter-intro .filter-clear-button { margin-top: .8rem; }
 .wheel-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) auto; align-items: end; gap: .8rem; }
 .wheel-match-count { display: grid; align-content: center; justify-items: center; min-width: 130px; min-height: 48px; padding: .45rem .75rem; border-radius: .5rem; background: var(--surface-deep); color: var(--accent); text-align: center; }
 .wheel-match-count strong { font-size: 1.4rem; line-height: 1; }
@@ -1598,6 +1614,8 @@ button:hover,.button:hover {
     gap: .5rem;
     margin: .2rem 0 1rem;
 }
+.collection-filter-actions { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: .2rem 0 1rem; }
+.collection-filter-actions .collection-visibility-filter { margin: 0; }
 .collection-visibility-filter input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .game-card-not-owned {
     background: #D8E9E4;
@@ -1804,6 +1822,6 @@ button:hover,.button:hover {
 .stat-icon svg { width: 1.4rem !important; height: 1.4rem !important; }
 .admin-log-link svg { width: 1.4rem !important; height: 1.4rem !important; }
 .admin-log-link .log-arrow { margin-left: auto; }
-.admin-body .account-search { grid-template-columns: minmax(0,1fr) minmax(155px,220px); }
+.admin-body .account-search { grid-template-columns: minmax(0,1fr) minmax(155px,220px) auto; align-items: center; }
 @media (max-width: 650px) { .admin-body .account-search { grid-template-columns: 1fr; } }
 @media (max-width: 650px) { .admin-title-icon img { width: 2.8rem; height: 2.8rem; } }
