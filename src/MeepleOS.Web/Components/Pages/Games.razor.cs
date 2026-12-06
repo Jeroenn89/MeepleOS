@@ -16,6 +16,7 @@ public partial class Games
     private int? players;
     private int? minutes;
     private bool showPlayedNotOwned = true;
+    private bool onlyPlayed;
     private string viewMode = "grid";
 
     private void ShowGrid() => viewMode = "grid";
@@ -27,6 +28,7 @@ public partial class Games
         players = null;
         minutes = null;
         showPlayedNotOwned = true;
+        onlyPlayed = false;
     }
 
     protected override async Task OnInitializedAsync()
@@ -44,6 +46,7 @@ public partial class Games
     private bool MatchesFilters(BoardgameResult game) =>
         game.Name.Contains(search ?? "", StringComparison.OrdinalIgnoreCase)
         && (showPlayedNotOwned || game.IsOwned)
+        && (!onlyPlayed || playCounts.GetValueOrDefault(game.Id) > 0)
         && (!players.HasValue ||
             game.MinPlayers <= players.Value &&
             (!game.MaxPlayers.HasValue || game.MaxPlayers >= players.Value))

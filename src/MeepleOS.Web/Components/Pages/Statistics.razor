@@ -127,8 +127,8 @@ else
     else
     {
         <section class="statistics-highlights" aria-label="Opvallende cijfers">
-            <div class="statistics-highlight"><span>Meest gespeeld</span><strong>@TopGame?.BoardGameName</strong><small>@TopGame?.Plays potjes</small></div>
-            <div class="statistics-highlight"><span>Meeste overwinningen</span><strong>@TopWinner?.PlayerName</strong><small>@TopWinner?.Wins keer gewonnen</small></div>
+            <div class="statistics-highlight"><span>Meest gespeeld</span><strong>@if (TopGame is { } topGame) { <a href="/games/@topGame.BoardGameId">@topGame.BoardGameName</a> }</strong><small>@TopGame?.Plays potjes</small></div>
+            <div class="statistics-highlight"><span>Meeste overwinningen</span><strong>@if (TopWinner is { } topWinner) { <a href="/players/@topWinner.PlayerId">@topWinner.PlayerName</a> }</strong><small>@TopWinner?.Wins keer gewonnen</small></div>
             <div class="statistics-highlight"><span>Drukste speeldag</span><strong>@BusiestDayLabel</strong><small>@BusiestDayCount potjes</small></div>
         </section>
 
@@ -144,7 +144,7 @@ else
             </section>
             <section class="card statistics-panel">
                 <div class="statistics-panel-heading"><div><h2>Populaire bordspellen</h2><p>De 10 meest gespeelde spellen</p></div></div>
-                <BarChart Items="gameBars" />
+                <BarChart Items="gameBars" LinkForItem="GameProfileHref" />
             </section>
             <section class="card statistics-panel">
                 <div class="statistics-panel-heading"><div><h2>Potjes per weekdag</h2><p>Welke dagen het vaakst op tafel staan</p></div></div>
@@ -152,11 +152,11 @@ else
             </section>
             <section class="card statistics-panel">
                 <div class="statistics-panel-heading"><div><h2>Overwinningen</h2><p>De 10 spelers met de meeste zeges</p></div></div>
-                <BarChart Items="winBars" />
+                <BarChart Items="winBars" LinkForItem="PlayerProfileHref" />
             </section>
             <section class="card statistics-panel">
                 <div class="statistics-panel-heading"><div><h2>Deelname</h2><p>De 10 spelers met de meeste potjes</p></div></div>
-                <BarChart Items="playBars" />
+                <BarChart Items="playBars" LinkForItem="PlayerProfileHref" />
             </section>
         </div>
 
@@ -195,12 +195,19 @@ else
             <div class="statistics-recent-list">
                 @foreach (var session in recentSessions)
                 {
-                    var winners = session.Players.Where(player => player.IsWinner).Select(player => player.PlayerName).ToList();
-                    <a href="/sessions/@session.Id">
-                        <time datetime="@session.PlayedAt.ToString("yyyy-MM-dd")">@session.PlayedAt.ToString("dd MMM yyyy", Dutch)</time>
-                        <strong>@session.BoardGameName <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></strong>
-                        <span>@(winners.Count == 1 ? "Winnaar" : "Winnaars"): @string.Join(", ", winners)</span>
-                    </a>
+                    var winners = session.Players.Where(player => player.IsWinner).ToList();
+                    <div class="statistics-recent-row">
+                        <a href="/sessions/@session.Id"><time datetime="@session.PlayedAt.ToString("yyyy-MM-dd")">@session.PlayedAt.ToString("dd MMM yyyy", Dutch)</time></a>
+                        <strong><a href="/games/@session.BoardGameId">@session.BoardGameName</a> <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></strong>
+                        <span>
+                            @(winners.Count == 1 ? "Winnaar" : "Winnaars"):
+                            @for (var index = 0; index < winners.Count; index++)
+                            {
+                                if (index > 0) { <text>, </text> }
+                                <a href="/players/@winners[index].PlayerId">@winners[index].PlayerName</a>
+                            }
+                        </span>
+                    </div>
                 }
             </div>
         </section>

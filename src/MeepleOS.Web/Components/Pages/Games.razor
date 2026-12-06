@@ -18,9 +18,14 @@
     </label>
 </div>
 <div class="collection-filter-actions">
-    <label class="collection-visibility-filter">
-        <input type="checkbox" @bind="showPlayedNotOwned" /> Inclusief spellen buiten mijn collectie
-    </label>
+    <div class="collection-filter-checkboxes">
+        <label class="collection-visibility-filter">
+            <input type="checkbox" @bind="showPlayedNotOwned" /> Inclusief spellen buiten mijn collectie
+        </label>
+        <label class="collection-visibility-filter">
+            <input type="checkbox" @bind="onlyPlayed" /> Alleen gespeelde spellen
+        </label>
+    </div>
     <button type="button" class="filter-clear-button" @onclick="ResetFilters">Filters wissen</button>
 </div>
 <div class="collection-view-toolbar" role="group" aria-label="Weergave bordspellen">

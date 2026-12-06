@@ -70,6 +70,8 @@ public partial class Statistics
         .FirstOrDefault();
     private string BusiestDayLabel => BusiestDay is { } day ? Dutch.DateTimeFormat.GetDayName(day.Key) : "—";
     private int BusiestDayCount => BusiestDay?.Count() ?? 0;
+    private static string GameProfileHref(ChartItem item) => $"/games/{item.TargetId}";
+    private static string PlayerProfileHref(ChartItem item) => $"/players/{item.TargetId}";
 
     protected override async Task OnInitializedAsync()
     {
@@ -131,16 +133,16 @@ public partial class Statistics
                 .ToList();
             gameBars = filtered.MostPlayedBoardgames
                 .Take(10)
-                .Select(game => new ChartItem(game.BoardGameName, game.Plays))
+                .Select(game => new ChartItem(game.BoardGameName, game.Plays, game.BoardGameId))
                 .ToList();
             winBars = filtered.Players
                 .Where(player => player.Wins > 0)
                 .Take(10)
-                .Select(player => new ChartItem(player.PlayerName, player.Wins))
+                .Select(player => new ChartItem(player.PlayerName, player.Wins, player.PlayerId))
                 .ToList();
             playBars = filtered.Players.OrderByDescending(player => player.Plays)
                 .ThenBy(player => player.PlayerName).Take(10)
-                .Select(player => new ChartItem(player.PlayerName, player.Plays)).ToList();
+                .Select(player => new ChartItem(player.PlayerName, player.Plays, player.PlayerId)).ToList();
             weekdayBars = Enumerable.Range(0, 7)
                 .Select(index => (DayOfWeek)((index + 1) % 7))
                 .Select(day => new ChartItem(Dutch.DateTimeFormat.GetDayName(day),

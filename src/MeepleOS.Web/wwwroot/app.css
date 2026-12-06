@@ -1061,6 +1061,7 @@ button:hover,.button:hover {
 .statistics-highlight { display: grid; gap: .35rem; padding: 1rem 1.2rem; border-left: 4px solid var(--gold); border-radius: .5rem; background: var(--surface-deep); min-width: 0; }
 .statistics-highlight span { color: var(--muted); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .statistics-highlight strong { font-size: 1.15rem; overflow-wrap: anywhere; }
+.statistics-highlight strong a { color: inherit; text-decoration-color: var(--accent-light); text-underline-offset: .12em; }
 .statistics-highlight small { color: var(--muted); }
 .statistics-trend { margin: 0 0 1.5rem; }
 .statistics-trend .statistics-panel-heading { margin-bottom: .7rem; }
@@ -1081,8 +1082,10 @@ button:hover,.button:hover {
 .statistics-table tbody td:first-child { color: var(--muted); font-weight: 700; }
 .statistics-percentage { display: inline-block; padding: .25rem .55rem; border-radius: 2rem; background: var(--surface-deep); color: var(--accent); font-weight: 700; white-space: nowrap; }
 .statistics-recent-list { display: grid; }
-.statistics-recent-list a { display: grid; grid-template-columns: 130px minmax(0,1fr) minmax(0,1fr); align-items: center; gap: 1rem; padding: .75rem .25rem; border-top: 1px solid var(--line-soft); text-decoration: none; }
-.statistics-recent-list a:hover { background: var(--paper); text-decoration: none; }
+.statistics-recent-row { display: grid; grid-template-columns: 130px minmax(0,1fr) minmax(0,1fr); align-items: center; gap: 1rem; padding: .75rem .25rem; border-top: 1px solid var(--line-soft); }
+.statistics-recent-row a { text-decoration-color: var(--accent-light); text-underline-offset: .12em; }
+.statistics-recent-row > a { text-decoration: none; }
+.statistics-recent-row a:hover { color: var(--accent); }
 .statistics-recent-list time, .statistics-recent-list span { color: var(--muted); font-size: .85rem; }
 .statistics-recent-list strong, .statistics-recent-list span { overflow-wrap: anywhere; }
 
@@ -1108,7 +1111,7 @@ button:hover,.button:hover {
     .statistics-panel { padding: .9rem; }
     .statistics-panel-heading { margin-bottom: .7rem; }
     .statistics-panel-wide { grid-column: auto; }
-    .statistics-recent-list a { grid-template-columns: 1fr; gap: .2rem; }
+    .statistics-recent-row { grid-template-columns: 1fr; gap: .2rem; }
     .statistics-panel .bar-row { grid-template-columns: minmax(75px,32%) 1fr auto; }
 }
 
@@ -1666,6 +1669,7 @@ button:hover,.button:hover {
     margin: .2rem 0 1rem;
 }
 .collection-filter-actions { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: .2rem 0 1rem; }
+.collection-filter-checkboxes { display: flex; align-items: center; gap: .75rem 1.25rem; flex-wrap: wrap; }
 .collection-filter-actions .collection-visibility-filter { margin: 0; }
 .collection-visibility-filter input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .game-card-not-owned {
