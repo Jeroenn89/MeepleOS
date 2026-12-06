@@ -5,6 +5,7 @@ namespace MeepleOS.Web.Components.Pages;
 public partial class Games
 {
     private List<BoardgameResult>? games;
+    private Dictionary<int, string> photoUrls = [];
     private Dictionary<int, int> playCounts = [];
     private Dictionary<int, string> cardDecorations = [];
     private static readonly string[] DecorationStyles =
@@ -34,6 +35,7 @@ public partial class Games
     protected override async Task OnInitializedAsync()
     {
         games = await GameService.GetAllAsync();
+        photoUrls = await Photos.GetAllAsync();
         cardDecorations = games.ToDictionary(game => game.Id,
             _ => Random.Shared.Next(5) == 0
                 ? DecorationStyles[Random.Shared.Next(DecorationStyles.Length)]

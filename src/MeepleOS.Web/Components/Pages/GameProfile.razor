@@ -3,6 +3,7 @@
 @inject GameExpansionService Expansions
 @inject GameSessionService Sessions
 @inject StatisticsService Stats
+@inject BoardgamePhotoService Photos
 
 <PageTitle>@(game?.Name ?? "Bordspel") · MeepleOS</PageTitle>
 @if (game is null)
@@ -16,17 +17,25 @@ else
 {
     <a class="profile-back" href="/games">← Alle bordspellen</a>
     <header class="profile-hero game-profile-hero">
-        <div>
-            <span class="profile-eyebrow">Bordspelprofiel</span>
-            <div class="game-profile-title">
-                <h1>@game.Name</h1>
-                <span class="ownership-tag @(game.IsOwned ? "ownership-tag-hidden" : "")">Niet in bezit</span>
-            </div>
-            <div class="game-profile-facts">
-                <span>@game.MinPlayers–@(game.MaxPlayers?.ToString() ?? "∞") spelers</span>
-                <span>Circa @game.EstimatedMinutes minuten</span>
-                <span>@(game.LowestScoreWins ? "Laagste score wint" : "Hoogste score wint")</span>
-                <span>@expansions.Count @(expansions.Count == 1 ? "uitbreiding" : "uitbreidingen")</span>
+        <div class="game-profile-intro @(photoUrl is null ? "" : "has-cover")">
+            @if (photoUrl is not null)
+            {
+                <div class="game-profile-cover"><img src="@photoUrl" alt="Omslag van @game.Name" /></div>
+            }
+            <div class="game-profile-copy">
+                <div class="game-profile-heading">
+                    <span class="profile-eyebrow">Bordspelprofiel</span>
+                    <div class="game-profile-title">
+                        <h1>@game.Name</h1>
+                        <span class="ownership-tag @(game.IsOwned ? "ownership-tag-hidden" : "")">Niet in bezit</span>
+                    </div>
+                </div>
+                <div class="game-profile-facts">
+                    <span>@game.MinPlayers–@(game.MaxPlayers?.ToString() ?? "∞") spelers</span>
+                    <span>Circa @game.EstimatedMinutes minuten</span>
+                    <span>@(game.LowestScoreWins ? "Laagste score wint" : "Hoogste score wint")</span>
+                    <span>@expansions.Count @(expansions.Count == 1 ? "uitbreiding" : "uitbreidingen")</span>
+                </div>
             </div>
         </div>
         <div class="game-profile-actions">
@@ -41,7 +50,17 @@ else
             <a class="button secondary" href="/statistics?gameId=@game.Id">Bekijk statistieken</a>
         </div>
     </header>
+    <div class="game-photo-toolbar" aria-label="Bordspelafbeelding beheren">
+        <span>Afbeelding</span>
+        <InputFile id="boardgame-photo-upload" @key="photoInputVersion" class="visually-hidden game-photo-input" OnChange="UploadPhoto" accept="image/png,image/jpeg,image/webp" disabled="@photoBusy" />
+        <label class="game-photo-action" for="boardgame-photo-upload">@(photoUrl is null ? "Toevoegen" : "Wijzigen")</label>
+        @if (photoUrl is not null)
+        {
+            <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="RemovePhoto">Verwijderen</button>
+        }
+    </div>
     @if (collectionError is not null) { <p role="alert">@collectionError</p> }
+    @if (photoMessage is not null) { <p class="@(photoError ? "error" : "notice")" role="status">@photoMessage</p> }
 
     <section class="profile-metrics game-profile-metrics" aria-label="Bordspelcijfers">
         <div class="card profile-metric"><span>Gespeelde potjes</span><strong>@history.Count</strong></div>

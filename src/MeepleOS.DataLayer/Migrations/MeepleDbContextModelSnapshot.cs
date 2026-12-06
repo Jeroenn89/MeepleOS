@@ -28,6 +28,12 @@ namespace MeepleOS.DataLayer.Migrations
                     b.Property<bool>("IsOwned")
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte[]>("Photo")
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("PhotoContentType")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("AccountId", "BoardGameId");
 
                     b.HasIndex("BoardGameId");

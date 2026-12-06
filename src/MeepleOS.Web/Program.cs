@@ -60,6 +60,7 @@ builder.Services.AddScoped<BoardgameService>();
 builder.Services.AddScoped<GameExpansionService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<PlayerPhotoService>();
+builder.Services.AddScoped<BoardgamePhotoService>();
 builder.Services.AddScoped<GameSessionService>();
 builder.Services.AddScoped<StatisticsService>();
 builder.Services.AddScoped<ChatService>();

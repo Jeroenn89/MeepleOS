@@ -132,6 +132,20 @@ try
     Check((await roanGames.GetAllAsync()).Single().Id == game.Id && !(await roanGames.GetAllAsync()).Single().IsOwned,
         "gespeeld bordspel is zichtbaar zonder bezit");
     Check((await roanGames.GetCollectionAsync()).Count == 0, "gespeeld bordspel staat niet in eigen collectie of spelrad");
+    var myGamePhotos = new BoardgamePhotoService(factory, account);
+    var roanGamePhotos = new BoardgamePhotoService(factory, roanContext);
+    var myCover = new byte[] { 255, 216, 255, 1 };
+    var roanCover = new byte[] { 255, 216, 255, 2 };
+    await myGamePhotos.SetAsync(game.Id, myCover);
+    Check(await roanGamePhotos.GetAsync(game.Id) is null, "bordspelfoto is per account afgeschermd");
+    await roanGamePhotos.SetAsync(game.Id, roanCover);
+    Check((await roanGamePhotos.GetAsync(game.Id)) == $"data:image/jpeg;base64,{Convert.ToBase64String(roanCover)}"
+        && (await myGamePhotos.GetAsync(game.Id)) == $"data:image/jpeg;base64,{Convert.ToBase64String(myCover)}"
+        && (await roanGames.GetCollectionAsync()).Count == 0,
+        "eigen foto van gespeeld bordspel verandert bezit of ander account niet");
+    await myGamePhotos.RemoveAsync(game.Id);
+    Check(await myGamePhotos.GetAsync(game.Id) is null && await roanGamePhotos.GetAsync(game.Id) is not null,
+        "foto verwijderen behoudt foto in ander account");
     await using (var db = await factory.CreateDbContextAsync())
     {
         db.Users.Add(new MeepleUser { Id = "unrelated-account", UserName = "unrelated" });
@@ -146,6 +160,12 @@ try
     Check(photoAccessDenied, "ander account kan spelersfoto niet wijzigen");
     Check(await roanPhotos.GetAsync(pallas.Id) is not null, "afgewezen wijziging behoudt bestaande foto");
     var unrelatedGames = new BoardgameService(new BoardgameRepository(factory, new TestAccountContext("unrelated-account")));
+    var unrelatedGamePhotos = new BoardgamePhotoService(factory, new TestAccountContext("unrelated-account"));
+    var deniedGamePhoto = false;
+    try { await unrelatedGamePhotos.SetAsync(game.Id, myCover); }
+    catch (InvalidOperationException) { deniedGamePhoto = true; }
+    Check(deniedGamePhoto && await unrelatedGamePhotos.GetAsync(game.Id) is null,
+        "onbekend bordspel kan geen foto krijgen via ID");
     Check((await unrelatedGames.GetAllAsync()).Count == 0, "andere accounts zien het bordspel niet");
     var deniedCollection = false;
     try { await unrelatedGames.AddToCollectionAsync(game.Id); }

@@ -1,6 +1,7 @@
 using MeepleOS.BusinessLayer.Services;
 using MeepleOS.Web.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 
 namespace MeepleOS.Web.Components.Pages;
 
@@ -9,6 +10,12 @@ public partial class GameProfile
     [Parameter] public int Id { get; set; }
 
     private BoardgameResult? game;
+    private string? photoUrl;
+    private string? photoMessage;
+    private bool photoError;
+    private bool photoBusy;
+    private int photoInputVersion;
+    [Inject] private ILogger<GameProfile> Logger { get; set; } = null!;
     private bool updatingCollection;
     private string? collectionError;
     private List<GameSessionResult> history = [];
@@ -24,6 +31,9 @@ public partial class GameProfile
         game = (await Games.GetAllAsync()).FirstOrDefault(game => game.Id == Id);
         if (game is null)
             return;
+
+        photoUrl = await Photos.GetAsync(Id);
+        photoMessage = null;
 
         history = (await Sessions.GetAllAsync(boardGameId: Id))
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
@@ -73,6 +83,58 @@ public partial class GameProfile
         }
         catch (Exception) { collectionError = "Bijwerken van je collectie is niet gelukt."; }
         finally { updatingCollection = false; }
+    }
+
+    private async Task UploadPhoto(InputFileChangeEventArgs args)
+    {
+        if (photoBusy) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            if (args.File.Size > BoardgamePhotoService.MaxUploadBytes)
+                throw new ArgumentException("Kies een afbeelding van maximaal 25 MB.");
+            var resized = await args.File.RequestImageFileAsync("image/jpeg", 900, 900);
+            await using var stream = resized.OpenReadStream(BoardgamePhotoService.MaxStoredBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            await Photos.SetAsync(Id, buffer.ToArray());
+            photoUrl = await Photos.GetAsync(Id);
+            photoMessage = "Foto opgeslagen.";
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Bordspelfoto opslaan mislukt voor bordspel {BoardGameId}", Id);
+            photoMessage = ex is ArgumentException ? ex.Message : "De afbeelding kon niet worden verwerkt. Probeer een andere foto.";
+            photoError = true;
+        }
+        finally
+        {
+            photoBusy = false;
+            photoInputVersion++;
+        }
+    }
+
+    private async Task RemovePhoto()
+    {
+        if (photoBusy) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            await Photos.RemoveAsync(Id);
+            photoUrl = null;
+            photoMessage = "Foto verwijderd.";
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Bordspelfoto verwijderen mislukt voor bordspel {BoardGameId}", Id);
+            photoMessage = "Foto verwijderen is niet gelukt.";
+            photoError = true;
+        }
+        finally { photoBusy = false; }
     }
 
     private sealed record HighScore(int SessionId, DateOnly PlayedAt, int PlayerId, string PlayerName, int Score);

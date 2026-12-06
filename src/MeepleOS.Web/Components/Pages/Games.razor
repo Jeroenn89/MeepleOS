@@ -1,6 +1,7 @@
 @page "/games"
 @inject BoardgameService GameService
 @inject GameSessionService SessionService
+@inject BoardgamePhotoService Photos
 <PageTitle>Bordspellen · MeepleOS</PageTitle>
 <h1>Bordspelcollectie</h1>
 <div class="filters game-collection-filters">
@@ -46,8 +47,15 @@ else
             var ownershipLabel = game.IsOwned ? "" : "niet in bezit, ";
             var playLabel = playCount == 0 ? "nog niet gespeeld" : $"{playCount} keer gespeeld";
             var ariaLabel = $"{game.Name}, {ownershipLabel}{playLabel}";
-            <a class="card game-collection-card @(!game.IsOwned ? "game-card-not-owned" : cardDecorations.GetValueOrDefault(game.Id))" href="/games/@game.Id" aria-label="@ariaLabel">
-                <h2>@game.Name</h2>
+            var hasPhoto = photoUrls.TryGetValue(game.Id, out var photoUrl);
+            <a class="card game-collection-card @(hasPhoto ? "game-card-has-photo" : "") @(!game.IsOwned ? "game-card-not-owned" : cardDecorations.GetValueOrDefault(game.Id))" href="/games/@game.Id" aria-label="@ariaLabel">
+                <div class="game-card-header">
+                    @if (hasPhoto)
+                    {
+                        <span class="game-card-cover"><img src="@photoUrl" alt="" loading="lazy" /></span>
+                    }
+                    <h2>@game.Name</h2>
+                </div>
                 @if (!game.IsOwned) { <span class="ownership-tag">Niet in bezit</span> }
                 <div class="game-collection-details">
                     <div class="game-collection-facts">

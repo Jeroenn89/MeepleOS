@@ -7,4 +7,6 @@ public sealed class AccountBoardgame
     public int BoardGameId { get; set; }
     public Boardgame BoardGame { get; set; } = null!;
     public bool IsOwned { get; set; } = true;
+    public byte[]? Photo { get; set; }
+    public string? PhotoContentType { get; set; }
 }
