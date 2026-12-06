@@ -1,6 +1,7 @@
 @page "/sessions"
 @inject GameSessionService SessionService
 @inject PlayerService PlayerService
+@inject NavigationManager Navigation
 <PageTitle>Potjes · MeepleOS</PageTitle>
 <div class="sessions-heading">
     <div>
@@ -22,9 +23,19 @@
     </label>
     <label>
         Speler
-        <select @bind="playerId">
+        <select @bind="playerId" @bind:after="OnPlayerChanged">
             <option value="0">Alle spelers</option>
             @foreach (var player in players)
+            {
+                <option value="@player.Id">@player.Name</option>
+            }
+        </select>
+    </label>
+    <label>
+        Samen met
+        <select @bind="withPlayerId" @bind:after="OnWithPlayerChanged">
+            <option value="0">Alle medespelers</option>
+            @foreach (var player in players.Where(player => player.Id != playerId))
             {
                 <option value="@player.Id">@player.Name</option>
             }

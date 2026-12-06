@@ -124,6 +124,7 @@ html[data-theme="dark"] .game-card-scribble::after { background: repeating-linea
 html[data-theme="dark"] .player-rank-1 { background: #5A462A; color: #F2D28C; }
 html[data-theme="dark"] .player-rank-2 { background: #494640; color: #DDD2C0; }
 html[data-theme="dark"] .player-rank-3 { background: #503B32; color: #E8B895; }
+html[data-theme="dark"] .rivalry-scoreline strong:last-child { color: #8CC3B6; }
 html[data-theme="dark"] .session-card:hover,
 html[data-theme="dark"] .session-card:focus-visible { box-shadow: 0 6px 18px #0006; }
 

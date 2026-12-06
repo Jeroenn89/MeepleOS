@@ -1,23 +1,59 @@
 using MeepleOS.BusinessLayer.Services;
 using System.Globalization;
+using Microsoft.AspNetCore.Components;
 
 namespace MeepleOS.Web.Components.Pages;
 
 public partial class Sessions
 {
+    [Parameter, SupplyParameterFromQuery(Name = "playerId")]
+    public int? SelectedPlayerId { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "withPlayerId")]
+    public int? SelectedWithPlayerId { get; set; }
+
     private List<GameSessionResult>? history;
     private List<PlayedGame> games = [];
     private List<PlayerResult> players = [];
     private int gameId;
     private int playerId;
+    private int withPlayerId;
     private bool onlyWithNotes;
+    private bool queryInitialized;
+    private int? appliedPlayerQuery;
+    private int? appliedWithPlayerQuery;
     private static readonly CultureInfo DutchCulture = CultureInfo.GetCultureInfo("nl-NL");
+
+    protected override void OnParametersSet()
+    {
+        if (queryInitialized && SelectedPlayerId == appliedPlayerQuery
+            && SelectedWithPlayerId == appliedWithPlayerQuery) return;
+
+        queryInitialized = true;
+        appliedPlayerQuery = SelectedPlayerId;
+        appliedWithPlayerQuery = SelectedWithPlayerId;
+        playerId = SelectedPlayerId is > 0 ? SelectedPlayerId.Value : 0;
+        withPlayerId = SelectedWithPlayerId is > 0 && SelectedWithPlayerId != SelectedPlayerId
+            ? SelectedWithPlayerId.Value : 0;
+    }
+
+    private void OnPlayerChanged()
+    {
+        if (withPlayerId == playerId) withPlayerId = 0;
+    }
+
+    private void OnWithPlayerChanged()
+    {
+        if (withPlayerId == playerId) withPlayerId = 0;
+    }
 
     private void ResetFilters()
     {
         gameId = 0;
         playerId = 0;
+        withPlayerId = 0;
         onlyWithNotes = false;
+        Navigation.NavigateTo("/sessions", replace: true);
     }
 
     private List<GameSessionResult> VisibleSessions => history?
@@ -34,11 +70,14 @@ public partial class Sessions
             .OrderBy(game => game.Name, StringComparer.Create(DutchCulture, ignoreCase: true))
             .ToList();
         players = await PlayerService.GetAllAsync();
+        if (playerId != 0 && players.All(player => player.Id != playerId)) playerId = 0;
+        if (withPlayerId != 0 && players.All(player => player.Id != withPlayerId)) withPlayerId = 0;
     }
 
     private bool MatchesFilters(GameSessionResult session) =>
         (gameId == 0 || session.BoardGameId == gameId)
         && (playerId == 0 || session.Players.Any(player => player.PlayerId == playerId))
+        && (withPlayerId == 0 || session.Players.Any(player => player.PlayerId == withPlayerId))
         && (!onlyWithNotes || !string.IsNullOrWhiteSpace(session.Notes));
 
     private sealed record PlayedGame(int Id, string Name);

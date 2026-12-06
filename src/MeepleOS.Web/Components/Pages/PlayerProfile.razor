@@ -62,6 +62,62 @@ else
             }
         </section>
         <section class="card profile-panel profile-panel-wide">
+            <div class="profile-panel-heading rivalry-heading">
+                <div><h2>Rivaliteit</h2><p>@(rivalries.Count > 5 && string.IsNullOrWhiteSpace(rivalSearch) ? $"Top 5 van {rivalries.Count} medespelers" : $"{VisibleRivalries.Count} {(VisibleRivalries.Count == 1 ? "medespeler" : "medespelers")}")</p></div>
+                @if (rivalries.Count > 5)
+                {
+                    <div class="rivalry-search-controls">
+                        <label class="rivalry-search"><span class="visually-hidden">Zoek een medespeler</span><input type="search" @bind="rivalSearch" @bind:event="oninput" placeholder="Zoek een medespeler" /></label>
+                        @if (!string.IsNullOrWhiteSpace(rivalSearch))
+                        {
+                            <button type="button" class="filter-clear-button" @onclick="() => rivalSearch = string.Empty">Wissen</button>
+                        }
+                    </div>
+                }
+            </div>
+            @if (rivalries.Count == 0)
+            {
+                <p class="profile-muted">Nog geen potjes met andere spelers geregistreerd.</p>
+            }
+            else if (VisibleRivalries.Count == 0)
+            {
+                <p class="profile-muted">Geen medespeler gevonden.</p>
+            }
+            else
+            {
+                <div class="rivalry-list">
+                    @foreach (var rival in VisibleRivalries)
+                    {
+                        var decisivePlays = rival.PlayerWins + rival.RivalWins;
+                        var playerShare = decisivePlays == 0 ? 0 : (int)Math.Round(100.0 * rival.PlayerWins / decisivePlays);
+                        <article class="rivalry-card">
+                            <div class="rivalry-matchup">
+                                <span class="rivalry-side"><span class="rivalry-avatar" aria-hidden="true">@player.Name[..1].ToUpperInvariant()</span><strong>@player.Name</strong></span>
+                                <span class="rivalry-vs" aria-hidden="true">VS</span>
+                                <span class="rivalry-side rivalry-side-opponent"><span class="rivalry-avatar" aria-hidden="true">@rival.RivalPlayerName[..1].ToUpperInvariant()</span><a href="/players/@rival.RivalPlayerId">@rival.RivalPlayerName</a></span>
+                            </div>
+                            <div class="rivalry-scoreline" role="group" aria-label="@player.Name @rival.PlayerWins overwinningen, @rival.RivalPlayerName @rival.RivalWins overwinningen">
+                                <strong>@rival.PlayerWins</strong><span>–</span><strong>@rival.RivalWins</strong>
+                            </div>
+                            <div class="rivalry-balance" aria-hidden="true">
+                                @if (decisivePlays > 0)
+                                {
+                                    <span class="rivalry-balance-player" style="width:@playerShare%"></span>
+                                    <span class="rivalry-balance-opponent" style="width:@(100 - playerShare)%"></span>
+                                }
+                            </div>
+                            <div class="rivalry-meta">
+                                <span><strong>@rival.SharedPlays</strong><small>Potjes samen</small></span>
+                                <span><strong>@rival.SharedWins</strong><small>Samen gewonnen</small></span>
+                                <span><strong>@rival.OtherWins</strong><small>Derde speler won</small></span>
+                            </div>
+                            <a class="rivalry-sessions-link" href="@RivalrySessionsLink(Id, rival.RivalPlayerId)">Bekijk gezamenlijke potjes →</a>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+        <section class="card profile-panel profile-panel-wide">
             <div class="profile-panel-heading"><div><h2>Geregistreerde scores</h2><p>Scores van potjes waarin een score is ingevuld</p></div></div>
             @if (scoredSessions.Count == 0)
             {

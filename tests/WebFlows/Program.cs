@@ -64,6 +64,23 @@ try
         "zonder posities staat de hoogste score bovenaan");
     var explicitWinner = await sessions.RecordAsync(game.Id, date.AddDays(2), [new(jeroen.Id, 20), new(pallas.Id, 40)], [jeroen.Id]);
     Check(explicitWinner.Players.Single(p => p.PlayerId == jeroen.Id).IsWinner, "expliciete winnaar krijgt voorrang");
+    var sharedWinner = explicitWinner with
+    {
+        Id = -1,
+        Players = explicitWinner.Players.Select(player => player with { IsWinner = true }).ToList()
+    };
+    var thirdWinner = explicitWinner with
+    {
+        Id = -2,
+        Players = [.. explicitWinner.Players.Select(player => player with { IsWinner = false }),
+            new SessionPlayerResult(-1, -1, "Derde speler", null, null, true)]
+    };
+    var rivalry = RivalryCalculator.Calculate(jeroen.Id,
+        (await sessions.GetAllAsync(playerId: jeroen.Id)).Concat([sharedWinner, thirdWinner]))
+        .Single(result => result.RivalPlayerId == pallas.Id);
+    Check(rivalry.SharedPlays == 5 && rivalry.PlayerWins == 2 && rivalry.RivalWins == 1
+        && rivalry.SharedWins == 1 && rivalry.OtherWins == 1,
+        "rivaliteit telt gedeelde en onderlinge winst correct");
     await sessions.UpdateAsync(session.Id, JsonSerializer.SerializeToElement(new { notes = "Bijgewerkt", expansionIds = Array.Empty<int>() }));
     Check((await sessions.GetAllAsync()).Single(s => s.Id == session.Id).Expansions.Count == 0, "potje wijzigen");
     await sessions.UpdateAsync(session.Id, JsonSerializer.SerializeToElement(new { players = new[] { new { playerId = jeroen.Id, score = (int?)55, position = (int?)2 }, new { playerId = pallas.Id, score = (int?)60, position = (int?)1 } }, winnerPlayerIds = new[] { pallas.Id } }));
