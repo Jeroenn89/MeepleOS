@@ -2,6 +2,7 @@
 @inject PlayerService Players
 @inject GameSessionService Sessions
 @inject StatisticsService Stats
+@inject PlayerPhotoService Photos
 
 <PageTitle>@(player?.Name ?? "Speler") · MeepleOS</PageTitle>
 @if (player is null)
@@ -16,15 +17,36 @@ else
     <a class="profile-back" href="/players">← Alle spelers</a>
     <header class="profile-hero">
         <div class="profile-hero-main">
-            <span class="profile-avatar" aria-hidden="true">@player.Name[..1].ToUpperInvariant()</span>
+            <span class="profile-avatar" aria-hidden="true">
+                @if (photoUrl is not null)
+                {
+                    <img src="@photoUrl" alt="" />
+                }
+                else
+                {
+                    @player.Name[..1].ToUpperInvariant()
+                }
+            </span>
             <div>
                 <span class="profile-eyebrow">Spelerprofiel</span>
                 <h1>@player.Name</h1>
                 <p>@(history.Count == 0 ? "Nog geen potjes geregistreerd" : $"Speelt mee sinds {history.Min(session => session.PlayedAt).ToString("dd-MM-yyyy")}")</p>
             </div>
         </div>
-        <a class="button secondary" href="/statistics?playerId=@player.Id">Bekijk statistieken</a>
+        <div class="profile-hero-actions">
+            <InputFile id="player-photo-upload" @key="photoInputVersion" class="profile-photo-input" OnChange="UploadPhoto" accept="image/png,image/jpeg,image/webp" disabled="@photoBusy" />
+            <label class="button secondary" for="player-photo-upload">@(photoUrl is null ? "Foto toevoegen" : "Foto wijzigen")</label>
+            @if (photoUrl is not null)
+            {
+                <button type="button" class="secondary" @onclick="RemovePhoto" disabled="@photoBusy">Foto verwijderen</button>
+            }
+            <a class="button secondary" href="/statistics?playerId=@player.Id">Bekijk statistieken</a>
+        </div>
     </header>
+    @if (photoMessage is not null)
+    {
+        <p class="@(photoError ? "error" : "notice")" role="status">@photoMessage</p>
+    }
 
     <section class="profile-metrics" aria-label="Spelercijfers">
         <div class="card profile-metric"><span>Gespeelde potjes</span><strong>@history.Count</strong></div>
@@ -90,11 +112,18 @@ else
                     {
                         var decisivePlays = rival.PlayerWins + rival.RivalWins;
                         var playerShare = decisivePlays == 0 ? 0 : (int)Math.Round(100.0 * rival.PlayerWins / decisivePlays);
+                        var rivalPhotoUrl = photoUrls.GetValueOrDefault(rival.RivalPlayerId);
                         <article class="rivalry-card">
                             <div class="rivalry-matchup">
-                                <span class="rivalry-side"><span class="rivalry-avatar" aria-hidden="true">@player.Name[..1].ToUpperInvariant()</span><strong>@player.Name</strong></span>
+                                <span class="rivalry-side"><span class="rivalry-avatar" aria-hidden="true">
+                                    @if (photoUrl is not null) { <img src="@photoUrl" alt="" /> }
+                                    else { @player.Name[..1].ToUpperInvariant() }
+                                </span><strong>@player.Name</strong></span>
                                 <span class="rivalry-vs" aria-hidden="true">VS</span>
-                                <span class="rivalry-side rivalry-side-opponent"><span class="rivalry-avatar" aria-hidden="true">@rival.RivalPlayerName[..1].ToUpperInvariant()</span><a href="/players/@rival.RivalPlayerId">@rival.RivalPlayerName</a></span>
+                                <span class="rivalry-side rivalry-side-opponent"><span class="rivalry-avatar" aria-hidden="true">
+                                    @if (rivalPhotoUrl is not null) { <img src="@rivalPhotoUrl" alt="" /> }
+                                    else { @rival.RivalPlayerName[..1].ToUpperInvariant() }
+                                </span><a href="/players/@rival.RivalPlayerId">@rival.RivalPlayerName</a></span>
                             </div>
                             <div class="rivalry-scoreline" role="group" aria-label="@player.Name @rival.PlayerWins overwinningen, @rival.RivalPlayerName @rival.RivalWins overwinningen">
                                 <strong>@rival.PlayerWins</strong><span>–</span><strong>@rival.RivalWins</strong>

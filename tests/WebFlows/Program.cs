@@ -3,6 +3,7 @@ using MeepleOS.BusinessLayer.Services;
 using MeepleOS.DataLayer.Data.Context;
 using MeepleOS.DataLayer.Data.Models;
 using MeepleOS.DataLayer.Repositories;
+using MeepleOS.Web.Services;
 using Microsoft.EntityFrameworkCore;
 
 var path = Path.Combine(Path.GetTempPath(), $"meepleos-webflows-{Guid.NewGuid():N}.db");
@@ -110,6 +111,21 @@ try
         await db.SaveChangesAsync();
     }
     var roanContext = new TestAccountContext("roan-account");
+    var myPhotos = new PlayerPhotoService(factory, account);
+    var roanPhotos = new PlayerPhotoService(factory, roanContext);
+    var firstPhoto = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 1 };
+    var secondPhoto = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 2 };
+    await myPhotos.SetAsync(pallas.Id, firstPhoto);
+    Check(await roanPhotos.GetAsync(pallas.Id) is null, "foto in eigen account blijft afgeschermd");
+    await roanPhotos.SetAsync(pallas.Id, secondPhoto);
+    await myPhotos.SetAsync(pallas.Id, secondPhoto);
+    await myPhotos.SetAsync(pallas.Id, firstPhoto);
+    Check((await myPhotos.GetAsync(pallas.Id)) == $"data:image/png;base64,{Convert.ToBase64String(firstPhoto)}"
+        && (await roanPhotos.GetAsync(pallas.Id)) == $"data:image/png;base64,{Convert.ToBase64String(secondPhoto)}",
+        "wijzigen van Roans foto in mijn account verandert zijn account niet");
+    await myPhotos.RemoveAsync(pallas.Id);
+    Check(await myPhotos.GetAsync(pallas.Id) is null && await roanPhotos.GetAsync(pallas.Id) is not null,
+        "verwijderen van Roans foto in mijn account behoudt zijn foto");
     var roanSessions = new GameSessionService(new GameSessionRepository(factory, roanContext));
     var roanPlayers = new PlayerService(new PlayerRepository(factory, roanContext));
     var roanGames = new BoardgameService(new BoardgameRepository(factory, roanContext));
@@ -121,6 +137,14 @@ try
         db.Users.Add(new MeepleUser { Id = "unrelated-account", UserName = "unrelated" });
         await db.SaveChangesAsync();
     }
+    var unrelatedPhotos = new PlayerPhotoService(factory, new TestAccountContext("unrelated-account"));
+    Check(await unrelatedPhotos.GetAsync(pallas.Id) is null && (await unrelatedPhotos.GetAllAsync()).Count == 0,
+        "ander account ziet geen spelersfoto's");
+    var photoAccessDenied = false;
+    try { await unrelatedPhotos.SetAsync(pallas.Id, firstPhoto); }
+    catch (InvalidOperationException) { photoAccessDenied = true; }
+    Check(photoAccessDenied, "ander account kan spelersfoto niet wijzigen");
+    Check(await roanPhotos.GetAsync(pallas.Id) is not null, "afgewezen wijziging behoudt bestaande foto");
     var unrelatedGames = new BoardgameService(new BoardgameRepository(factory, new TestAccountContext("unrelated-account")));
     Check((await unrelatedGames.GetAllAsync()).Count == 0, "andere accounts zien het bordspel niet");
     var deniedCollection = false;

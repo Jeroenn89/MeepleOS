@@ -1,6 +1,7 @@
 @page "/players"
 @inject PlayerService PlayerService
 @inject StatisticsService Stats
+@inject PlayerPhotoService Photos
 <PageTitle>Spelers · MeepleOS</PageTitle>
 <h1>Spelers</h1>
 <div class="filters player-collection-filters">
@@ -36,7 +37,16 @@ else
             var statistics = statsByPlayer[player.Id];
             <a class="card game-collection-card player-collection-card" href="/players/@player.Id">
                 <div class="player-collection-identity">
-                    <span class="player-collection-avatar" aria-hidden="true">@player.Name[..1].ToUpperInvariant()</span>
+                    <span class="player-collection-avatar" aria-hidden="true">
+                        @if (photoUrls.TryGetValue(player.Id, out var photoUrl))
+                        {
+                            <img src="@photoUrl" alt="" />
+                        }
+                        else
+                        {
+                            @player.Name[..1].ToUpperInvariant()
+                        }
+                    </span>
                     <h2>@player.Name</h2>
                 </div>
                 <div class="player-collection-stats">

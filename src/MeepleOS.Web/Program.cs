@@ -27,7 +27,8 @@ var root = Path.GetFullPath(Environment.GetEnvironmentVariable("MEEPLEOS_ROOT")
 builder.Services.AddSingleton(new WebOptions(root, dbPath));
 builder.Services.AddDataProtection().SetApplicationName("MeepleOS")
     .PersistKeysToFileSystem(new DirectoryInfo(dbPath + ".auth-keys"));
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddRazorComponents().AddInteractiveServerComponents()
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = 4 * 1024 * 1024);
 builder.Services.AddCascadingAuthenticationState();
 var connection = new SqliteConnectionStringBuilder { DataSource = dbPath }.ToString();
 builder.Services.AddDbContextFactory<MeepleDbContext>(options => options.UseSqlite(connection, sqlite => sqlite.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
@@ -58,6 +59,7 @@ builder.Services.AddScoped<IGameSessionRepository, GameSessionRepository>();
 builder.Services.AddScoped<BoardgameService>();
 builder.Services.AddScoped<GameExpansionService>();
 builder.Services.AddScoped<PlayerService>();
+builder.Services.AddScoped<PlayerPhotoService>();
 builder.Services.AddScoped<GameSessionService>();
 builder.Services.AddScoped<StatisticsService>();
 builder.Services.AddScoped<ChatService>();

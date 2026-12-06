@@ -39,3 +39,4 @@ Thumbs.db
 # Tijdelijke test- en buildmappen
 .tmp-*/
 tmp-*/
+/$dest/

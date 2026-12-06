@@ -1,6 +1,8 @@
 using MeepleOS.BusinessLayer.Services;
 using MeepleOS.Web.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
 
 namespace MeepleOS.Web.Components.Pages;
 
@@ -9,6 +11,15 @@ public partial class PlayerProfile
     [Parameter] public int Id { get; set; }
 
     private PlayerResult? player;
+    private string? photoUrl;
+    private Dictionary<int, string> photoUrls = [];
+    private string? photoMessage;
+    private bool photoError;
+    private bool photoBusy;
+    private int photoInputVersion;
+
+    [Inject] private IJSRuntime JS { get; set; } = null!;
+    [Inject] private ILogger<PlayerProfile> Logger { get; set; } = null!;
     private List<GameSessionResult> history = [];
     private List<GameSessionResult> scoredSessions = [];
     private List<ChartItem> gameBars = [];
@@ -30,6 +41,10 @@ public partial class PlayerProfile
         if (player is null)
             return;
 
+        photoUrls = await Photos.GetAllAsync();
+        photoUrl = photoUrls.GetValueOrDefault(Id);
+        photoMessage = null;
+
         history = (await Sessions.GetAllAsync(playerId: Id))
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
         rivalries = RivalryCalculator.Calculate(Id, history);
@@ -45,5 +60,73 @@ public partial class PlayerProfile
             .Take(10)
             .Select(group => new ChartItem(group.Key, group.Count()))
             .ToList();
+    }
+
+    private async Task UploadPhoto(InputFileChangeEventArgs args)
+    {
+        if (photoBusy) return;
+        photoBusy = true;
+        photoMessage = null;
+        var stage = "crop";
+        try
+        {
+            var crop = await JS.InvokeAsync<string?>("meeplePhotoCrop.edit", "player-photo-upload");
+            if (crop is null) return;
+            stage = "save";
+            await Photos.SetAsync(Id, Convert.FromBase64String(crop));
+            stage = "reload";
+            photoUrl = await Photos.GetAsync(Id);
+            if (photoUrl is not null) photoUrls[Id] = photoUrl;
+            photoMessage = "Profielfoto opgeslagen.";
+            photoError = false;
+        }
+        catch (JSException ex)
+        {
+            Logger.LogError(ex, "Profielfoto verwerken mislukt bij {Stage} voor speler {PlayerId}", stage, Id);
+            photoMessage = ex.Message.Contains("maximaal 25 MB", StringComparison.Ordinal)
+                ? "Kies een afbeelding van maximaal 25 MB."
+                : ex.Message.Contains("kon niet worden geopend", StringComparison.Ordinal)
+                    ? "De afbeelding kon niet worden geopend."
+                    : "De afbeelding kon niet worden verwerkt. Probeer een andere foto.";
+            photoError = true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException)
+        {
+            Logger.LogError(ex, "Profielfoto verwerken mislukt bij {Stage} voor speler {PlayerId}", stage, Id);
+            photoMessage = ex.Message;
+            photoError = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Profielfoto verwerken mislukt bij {Stage} voor speler {PlayerId}", stage, Id);
+            photoMessage = "Profielfoto opslaan is niet gelukt.";
+            photoError = true;
+        }
+        finally
+        {
+            photoBusy = false;
+            photoInputVersion++;
+        }
+    }
+
+    private async Task RemovePhoto()
+    {
+        if (photoBusy) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            await Photos.RemoveAsync(Id);
+            photoUrl = null;
+            photoUrls.Remove(Id);
+            photoMessage = "Profielfoto verwijderd.";
+            photoError = false;
+        }
+        catch (InvalidOperationException ex)
+        {
+            photoMessage = ex.Message;
+            photoError = true;
+        }
+        finally { photoBusy = false; }
     }
 }
