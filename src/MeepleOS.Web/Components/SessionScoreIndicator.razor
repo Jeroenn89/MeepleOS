@@ -1,0 +1,22 @@
+@using Microsoft.AspNetCore.Components
+@if (ScoredPlayers.Count > 0)
+{
+    <span class="session-score-indicator" role="img" aria-label="@Label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 19h16M6 16l4-5 4 3 4-7" />
+            <path d="M15 7h3v3" />
+        </svg>
+        <span class="session-score-preview" aria-hidden="true">
+            @foreach (var player in ScoredPlayers)
+            {
+                <span class="session-preview-row">@player.PlayerName: @player.Score</span>
+            }
+        </span>
+    </span>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<SessionPlayerResult>? Players { get; set; }
+    private List<SessionPlayerResult> ScoredPlayers => Players?.Where(player => player.Score.HasValue).ToList() ?? [];
+    private string Label => $"Scores: {string.Join(", ", ScoredPlayers.Select(player => $"{player.PlayerName}: {player.Score}"))}";
+}

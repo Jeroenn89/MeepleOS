@@ -12,6 +12,8 @@ public interface IGameSessionRepository
         IReadOnlyCollection<int> expansionIds);
     Task<List<GameSessionResult>> GetAllAsync(int? boardGameId, int? playerId, DateOnly? from, DateOnly? to);
     Task<GameSessionResult?> GetByIdAsync(int id);
+    Task<GameSessionResult?> UpdateNotesAsync(int id, string? notes);
+    Task<GameSessionResult?> UpdateExpansionsAsync(int id, IReadOnlyCollection<int> expansionIds);
     Task<GameSessionResult?> UpdateAsync(int id, int boardGameId, DateOnly playedAt, string? notes,
         IReadOnlyList<SessionPlayerInput> players, IReadOnlySet<int> winnerPlayerIds,
         IReadOnlyCollection<int> expansionIds);

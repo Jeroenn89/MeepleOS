@@ -50,7 +50,7 @@ else
                     {
                         var won = session.Players.Any(participant => participant.PlayerId == Id && participant.IsWinner);
                         <a href="/sessions/@session.Id">
-                            <span class="profile-record-main"><strong>@session.BoardGameName</strong><small>@session.PlayedAt.ToString("dd-MM-yyyy")</small></span>
+                            <span class="profile-record-main"><strong>@session.BoardGameName <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></strong><small>@session.PlayedAt.ToString("dd-MM-yyyy")</small></span>
                             @if (won)
                             {
                                 <span class="profile-win-tag">Gewonnen</span>
@@ -73,7 +73,7 @@ else
                     @foreach (var session in scoredSessions.Take(12))
                     {
                         var score = session.Players.First(participant => participant.PlayerId == Id).Score;
-                        <a href="/sessions/@session.Id"><span><strong>@session.BoardGameName</strong><small>@session.PlayedAt.ToString("dd-MM-yyyy")</small></span><strong class="profile-score-value">@score punten</strong></a>
+                        <a href="/sessions/@session.Id"><span><strong>@session.BoardGameName <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></strong><small>@session.PlayedAt.ToString("dd-MM-yyyy")</small></span><strong class="profile-score-value">@score punten</strong></a>
                     }
                 </div>
             }

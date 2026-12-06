@@ -31,6 +31,37 @@ public static class SessionWinnerResolver
 
 public sealed class GameSessionService(IGameSessionRepository sessions)
 {
+    public async Task<GameSessionResult> UpdateNotesAsync(int id, string? notes)
+    {
+        if (id < 1)
+            throw new ArgumentException("Geef een geldig potje-ID op.", nameof(id));
+
+        notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        return await sessions.UpdateNotesAsync(id, notes)
+            ?? throw new ArgumentException("Het potje bestaat niet.", nameof(id));
+    }
+
+    public async Task<GameSessionResult> UpdateExpansionsAsync(int id, IReadOnlyCollection<int> expansionIds)
+    {
+        if (id < 1)
+            throw new ArgumentException("Geef een geldig potje-ID op.", nameof(id));
+        if (expansionIds is null || expansionIds.Any(expansionId => expansionId < 1)
+            || expansionIds.Count != expansionIds.Distinct().Count())
+            throw new ArgumentException("Geef iedere geldige uitbreiding maximaal eenmaal op.", nameof(expansionIds));
+
+        var current = await sessions.GetByIdAsync(id)
+            ?? throw new ArgumentException("Het potje bestaat niet.", nameof(id));
+        if (expansionIds.Count > 0)
+        {
+            var existing = await sessions.GetExistingExpansionIdsAsync(current.BoardGameId, expansionIds);
+            if (existing.Count != expansionIds.Count)
+                throw new ArgumentException("Een of meer uitbreidingen bestaan niet of horen niet bij dit bordspel.", nameof(expansionIds));
+        }
+
+        return await sessions.UpdateExpansionsAsync(id, expansionIds)
+            ?? throw new ArgumentException("Het potje bestaat niet meer.", nameof(id));
+    }
+
     public async Task<GameSessionResult> RecordAsync(int boardGameId, DateOnly playedAt,
         IReadOnlyList<SessionPlayerInput> players, IReadOnlyCollection<int>? winnerPlayerIds = null, string? notes = null,
         IReadOnlyCollection<int>? expansionIds = null, ScoreWinRule scoreWinRule = ScoreWinRule.Highest)

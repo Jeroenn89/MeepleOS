@@ -37,7 +37,22 @@ try
     Check((await players.UpdateAsync(lowercasePlayer.Id, "bram")).Name == "Bram", "gewijzigde spelersnaam met hoofdletter opgeslagen");
     var expansion = await expansions.AddAsync(game.Id, "Testuitbreiding");
     var date = new DateOnly(2026, 11, 11);
-    var session = await sessions.RecordAsync(game.Id, date, [new(jeroen.Id, 42, 1), new(pallas.Id, 30, 2)], [jeroen.Id], "Test", [expansion.Id]);
+    var session = await sessions.RecordAsync(game.Id, date, [new(pallas.Id, 30, 2), new(jeroen.Id, 42, 1)], [jeroen.Id], "Test", [expansion.Id]);
+    Check(session.Players.Select(player => player.PlayerId).SequenceEqual([jeroen.Id, pallas.Id]),
+        "positie 1 staat bovenaan, ook bij omgekeerde invoervolgorde");
+    var originalPlayerIds = session.Players.Select(player => player.Id).ToArray();
+    var changedNotes = await sessions.UpdateNotesAsync(session.Id, "  Nieuwe opmerking  ");
+    Check(changedNotes.Notes == "Nieuwe opmerking"
+        && changedNotes.Players.Select(player => player.Id).SequenceEqual(originalPlayerIds)
+        && changedNotes.Expansions.Single().Id == expansion.Id, "opmerking bewerken behoudt deelnemers en uitbreidingen");
+    Check((await sessions.UpdateNotesAsync(session.Id, null)).Notes is null, "opmerking verwijderen");
+    Check((await sessions.UpdateNotesAsync(session.Id, "Opnieuw toegevoegd")).Notes == "Opnieuw toegevoegd", "opmerking toevoegen");
+    var withoutExpansion = await sessions.UpdateExpansionsAsync(session.Id, []);
+    Check(withoutExpansion.Expansions.Count == 0 && withoutExpansion.Notes == "Opnieuw toegevoegd"
+        && withoutExpansion.Players.Select(player => player.Id).SequenceEqual(originalPlayerIds),
+        "uitbreiding verwijderen behoudt opmerking en deelnemers");
+    var withExpansion = await sessions.UpdateExpansionsAsync(session.Id, [expansion.Id]);
+    Check(withExpansion.Expansions.Single().Id == expansion.Id, "uitbreiding toevoegen");
     Check((await sessions.GetAllAsync(game.Id, jeroen.Id, date, date)).Single().Expansions.Single().Id == expansion.Id, "potje en filters");
     Check((await stats.GetPlayerStatisticsAsync(jeroen.Id, game.Id)).Single().WinPercentage == 100, "profielstatistiek");
     Check((await stats.GetPlayStatisticsAsync("month", StatisticsPeriod.Create(year: 2026, month: 11))).TotalPlays == 1, "periode en grafiek");
@@ -45,6 +60,8 @@ try
     Check(filtered.TotalPlays == 1 && filtered.Wins == 1 && filtered.Players.Single().WinPercentage == 100 && filtered.PlaysByPeriod.Single().Plays == 1, "gecombineerde statistiekfilters");
     var automatic = await sessions.RecordAsync(game.Id, date.AddDays(1), [new(jeroen.Id, 20), new(pallas.Id, 40)]);
     Check(automatic.Players.Single(p => p.PlayerId == pallas.Id).IsWinner, "automatische winnaar uit scores");
+    Check(automatic.Players.Select(player => player.PlayerId).SequenceEqual([pallas.Id, jeroen.Id]),
+        "zonder posities staat de hoogste score bovenaan");
     var explicitWinner = await sessions.RecordAsync(game.Id, date.AddDays(2), [new(jeroen.Id, 20), new(pallas.Id, 40)], [jeroen.Id]);
     Check(explicitWinner.Players.Single(p => p.PlayerId == jeroen.Id).IsWinner, "expliciete winnaar krijgt voorrang");
     await sessions.UpdateAsync(session.Id, JsonSerializer.SerializeToElement(new { notes = "Bijgewerkt", expansionIds = Array.Empty<int>() }));
@@ -52,6 +69,8 @@ try
     await sessions.UpdateAsync(session.Id, JsonSerializer.SerializeToElement(new { players = new[] { new { playerId = jeroen.Id, score = (int?)55, position = (int?)2 }, new { playerId = pallas.Id, score = (int?)60, position = (int?)1 } }, winnerPlayerIds = new[] { pallas.Id } }));
     var changed = (await sessions.GetAllAsync()).Single(s => s.Id == session.Id);
     Check(changed.Players.Count == 2 && changed.Players.Single(p => p.PlayerId == pallas.Id).IsWinner && changed.Players.Single(p => p.PlayerId == jeroen.Id).Score == 55, "meerdere deelnemers en winnaar wijzigen");
+    Check(changed.Players.Select(player => player.PlayerId).SequenceEqual([pallas.Id, jeroen.Id]),
+        "gewijzigde eindposities bepalen de volgorde");
     await expansions.UpdateAsync(expansion.Id, JsonSerializer.SerializeToElement(new { name = "Hernoemd" }));
     await players.UpdateAsync(pallas.Id, "Roan");
     await boardgames.UpdateAsync(game.Id, JsonSerializer.SerializeToElement(new { estimatedMinutes = 50 }));
@@ -139,6 +158,14 @@ try
     try { await unrelatedSessions.UpdateAsync(roanOwned.Id, JsonSerializer.SerializeToElement(new { notes = "Ongewenst" })); }
     catch (ArgumentException) { deniedUpdate = true; }
     Check(deniedUpdate, "derde account kan gedeeld potje niet direct wijzigen");
+    var deniedNotesUpdate = false;
+    try { await unrelatedSessions.UpdateNotesAsync(roanOwned.Id, "Ongewenst"); }
+    catch (ArgumentException) { deniedNotesUpdate = true; }
+    Check(deniedNotesUpdate, "derde account kan opmerking niet wijzigen");
+    var deniedExpansionsUpdate = false;
+    try { await unrelatedSessions.UpdateExpansionsAsync(roanOwned.Id, [expansion.Id]); }
+    catch (ArgumentException) { deniedExpansionsUpdate = true; }
+    Check(deniedExpansionsUpdate, "derde account kan uitbreidingen van potje niet wijzigen");
     await sessions.UpdateAsync(roanOwned.Id, JsonSerializer.SerializeToElement(new { notes = "Door Jeroen bijgewerkt", playerChanges = new[] { new { playerId = jeroen.Id, score = 77 } } }));
     Check((await sessions.GetAllAsync()).Single(s => s.Id == roanOwned.Id).Notes == "Door Jeroen bijgewerkt"
         && (await roanSessions.GetAllAsync()).Single(s => s.Id == roanOwned.Id).Players.Single(p => p.PlayerId == jeroen.Id).Score == 77,

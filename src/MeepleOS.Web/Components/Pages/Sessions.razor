@@ -57,13 +57,17 @@ else
             @foreach (var session in visibleSessions)
             {
                 var winners = session.Players.Where(player => player.IsWinner).Select(player => player.PlayerName).ToList();
-                <a class="card session-card" href="/sessions/@session.Id" aria-label="@session.BoardGameName, @session.PlayedAt.ToString("dd-MM-yyyy"), winnaar: @string.Join(", ", winners)">
+                var sessionLabel = $"{session.BoardGameName}, {session.PlayedAt:dd-MM-yyyy}, winnaar: {string.Join(", ", winners)}"
+                    + (string.IsNullOrWhiteSpace(session.Notes) ? "" : ", heeft een opmerking")
+                    + (session.Expansions.Count == 0 ? "" : $", gespeeld met {session.Expansions.Count} uitbreiding(en)")
+                    + (session.Players.Any(player => player.Score.HasValue) ? ", scores ingevuld" : "");
+                <a class="card session-card" href="/sessions/@session.Id" aria-label="@sessionLabel">
                     <div class="session-date" aria-hidden="true">
                         <strong>@session.PlayedAt.ToString("dd")</strong>
                         <span>@session.PlayedAt.ToString("MMM yyyy", DutchCulture)</span>
                     </div>
                     <div class="session-card-content">
-                        <h3>@session.BoardGameName</h3>
+                        <h3>@session.BoardGameName <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></h3>
                         <div class="session-card-players">
                             <span class="session-card-label">Gespeeld met</span>
                             <span>@string.Join(" · ", session.Players.Select(player => player.PlayerName))</span>

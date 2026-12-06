@@ -1,5 +1,7 @@
 @page "/sessions/{Id:int}"
 @inject GameSessionService Sessions
+@inject GameExpansionService Expansions
+@inject PlayerService Players
 <PageTitle>@(session?.BoardGameName ?? "Potje") · MeepleOS</PageTitle>
 @if (session is null)
 {
@@ -29,34 +31,156 @@ else
     <div class="profile-grid session-detail-grid">
         <section class="card profile-panel profile-panel-wide">
             <h2>Deelnemers en uitslag</h2>
-            <div class="session-detail-players">
-                @foreach (var player in session.Players)
-                {
-                    <div class="session-detail-player">
-                        <a href="/players/@player.PlayerId">@player.PlayerName</a>
-                        @if (player.IsWinner)
+            @if (editingParticipants)
+            {
+                <div class="session-participant-editor">
+                    <p class="profile-muted">Kies minstens één deelnemer en één winnaar. Scores en posities zijn optioneel.</p>
+                    <div class="session-participant-list">
+                        @foreach (var row in participantRows)
                         {
-                            <span class="profile-win-tag">Winnaar</span>
-                        }
-                        @if (player.Score.HasValue)
-                        {
-                            <span>Score: @player.Score</span>
-                        }
-                        @if (player.Position.HasValue)
-                        {
-                            <span>Positie: @player.Position</span>
+                            <div class="session-participant-row" @key="row.PlayerId">
+                                <div class="session-participant-name">
+                                    <strong>@row.Name</strong>
+                                    <button class="button secondary" type="button" disabled="@savingParticipants" aria-label="@row.Name verwijderen" @onclick="() => RemoveParticipant(row.PlayerId)">Verwijderen</button>
+                                </div>
+                                <label class="session-participant-winner"><input type="checkbox" @bind="row.IsWinner" disabled="@savingParticipants" /> Winnaar</label>
+                                <label>Score <input type="number" @bind="row.Score" disabled="@savingParticipants" placeholder="Optioneel" /></label>
+                                <label>Positie <input type="number" min="1" @bind="row.Position" disabled="@savingParticipants" placeholder="Optioneel" /></label>
+                            </div>
                         }
                     </div>
+                    <div class="session-participant-add">
+                        <label for="session-add-player">Speler toevoegen</label>
+                        <select id="session-add-player" @bind="selectedPlayerId" disabled="@savingParticipants">
+                            <option value="0">Kies een speler</option>
+                            @foreach (var player in availablePlayers.Where(player => participantRows.All(row => row.PlayerId != player.Id)))
+                            {
+                                <option value="@player.Id">@player.Name</option>
+                            }
+                        </select>
+                        <button class="button secondary" type="button" disabled="@(savingParticipants || selectedPlayerId == 0)" @onclick="AddParticipant">Toevoegen</button>
+                    </div>
+                    @if (participantError is not null)
+                    {
+                        <p class="session-note-error" role="alert">@participantError</p>
+                    }
+                    <div class="session-note-actions">
+                        <button class="button" type="button" disabled="@(savingParticipants || participantRows.Count == 0 || !participantRows.Any(row => row.IsWinner))" @onclick="SaveParticipants">Opslaan</button>
+                        <button class="button secondary" type="button" disabled="@savingParticipants" @onclick="CancelParticipants">Annuleren</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="session-detail-players">
+                    @foreach (var player in session.Players)
+                    {
+                        <div class="session-detail-player">
+                            <a href="/players/@player.PlayerId">@player.PlayerName</a>
+                            @if (player.IsWinner)
+                            {
+                                <span class="profile-win-tag">Winnaar</span>
+                            }
+                            @if (player.Score.HasValue)
+                            {
+                                <span>Score: @player.Score</span>
+                            }
+                            @if (player.Position.HasValue)
+                            {
+                                <span>Positie: @player.Position</span>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (participantError is not null)
+                {
+                    <p class="session-note-error" role="alert">@participantError</p>
                 }
-            </div>
+                <div class="session-note-actions"><button class="button secondary" type="button" @onclick="EditParticipants">Deelnemers en uitslag bewerken</button></div>
+            }
         </section>
         <section class="card profile-panel">
             <h2>Uitbreidingen</h2>
-            <p class="profile-muted">@(session.Expansions.Count == 0 ? "Geen uitbreidingen gebruikt." : string.Join(", ", session.Expansions.Select(expansion => expansion.Name)))</p>
+            @if (editingExpansions)
+            {
+                @if (availableExpansions.Count == 0)
+                {
+                    <p class="profile-muted">Er zijn nog geen uitbreidingen voor dit bordspel geregistreerd.</p>
+                }
+                else
+                {
+                    <div class="session-expansion-options">
+                        @foreach (var expansion in availableExpansions)
+                        {
+                            <label>
+                                <input type="checkbox" checked="@selectedExpansionIds.Contains(expansion.Id)" disabled="@savingExpansions"
+                                       @onchange="args => ToggleExpansion(expansion.Id, args.Value is true)" />
+                                @expansion.Name
+                            </label>
+                        }
+                    </div>
+                    @if (expansionError is not null)
+                    {
+                        <p class="session-note-error" role="alert">@expansionError</p>
+                    }
+                    <div class="session-note-actions">
+                        <button class="button" type="button" disabled="@savingExpansions" @onclick="SaveExpansions">Opslaan</button>
+                        <button class="button secondary" type="button" disabled="@savingExpansions" @onclick="CancelExpansions">Annuleren</button>
+                    </div>
+                }
+                @if (availableExpansions.Count == 0)
+                {
+                    <div class="session-note-actions"><button class="button secondary" type="button" @onclick="CancelExpansions">Sluiten</button></div>
+                }
+            }
+            else
+            {
+                <p class="profile-muted">@(session.Expansions.Count == 0 ? "Geen uitbreidingen gebruikt." : string.Join(", ", session.Expansions.Select(expansion => expansion.Name)))</p>
+                @if (expansionError is not null)
+                {
+                    <p class="session-note-error" role="alert">@expansionError</p>
+                }
+                <div class="session-note-actions">
+                    <button class="button secondary" type="button" @onclick="EditExpansions">@(session.Expansions.Count == 0 ? "Uitbreiding toevoegen" : "Bewerken")</button>
+                    @if (session.Expansions.Count > 0)
+                    {
+                        <button class="button secondary" type="button" disabled="@savingExpansions" @onclick="DeleteExpansions">Alle verwijderen</button>
+                    }
+                </div>
+            }
         </section>
         <section class="card profile-panel">
             <h2>Opmerkingen</h2>
-            <p class="profile-muted">@(string.IsNullOrWhiteSpace(session.Notes) ? "Geen opmerkingen." : session.Notes)</p>
+            @if (editingNotes)
+            {
+                <form class="session-note-form" @onsubmit="SaveNotes" @onsubmit:preventDefault>
+                    <label for="session-notes">Opmerking</label>
+                    <textarea id="session-notes" rows="5" @bind="noteDraft" disabled="@savingNotes"></textarea>
+                    @if (noteError is not null)
+                    {
+                        <p class="session-note-error" role="alert">@noteError</p>
+                    }
+                    <div class="session-note-actions">
+                        <button class="button" type="submit" disabled="@(savingNotes || string.IsNullOrWhiteSpace(noteDraft))">Opslaan</button>
+                        <button class="button secondary" type="button" disabled="@savingNotes" @onclick="CancelNotes">Annuleren</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <p class="profile-muted session-note-text">@(string.IsNullOrWhiteSpace(session.Notes) ? "Geen opmerking." : session.Notes)</p>
+                @if (noteError is not null)
+                {
+                    <p class="session-note-error" role="alert">@noteError</p>
+                }
+                <div class="session-note-actions">
+                    <button class="button secondary" type="button" @onclick="EditNotes">@(string.IsNullOrWhiteSpace(session.Notes) ? "Opmerking toevoegen" : "Bewerken")</button>
+                    @if (!string.IsNullOrWhiteSpace(session.Notes))
+                    {
+                        <button class="button secondary" type="button" disabled="@savingNotes" @onclick="DeleteNotes">Verwijderen</button>
+                    }
+                </div>
+            }
         </section>
     </div>
 }

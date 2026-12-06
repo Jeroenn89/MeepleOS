@@ -180,7 +180,7 @@
                 <option value="0">Nieuw potje</option>
                 @foreach (var s in sessions)
                 {
-                    <option value="@s.Id">#@s.Id · @s.BoardGameName · @s.PlayedAt</option>
+                    <option value="@s.Id">#@s.Id · @s.BoardGameName · @s.PlayedAt@(string.IsNullOrWhiteSpace(s.Notes) ? "" : " · 🗨 opmerking")@(s.Expansions.Count == 0 ? "" : " · ◫ uitbreiding")@(s.Players.Any(player => player.Score.HasValue) ? " · ↗ scores" : "")</option>
                 }
             </select>
         </label>

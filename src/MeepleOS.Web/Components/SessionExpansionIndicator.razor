@@ -1,0 +1,22 @@
+@using Microsoft.AspNetCore.Components
+@if (Expansions is { Count: > 0 })
+{
+    <span class="session-expansion-indicator" role="img" aria-label="@Label">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 5h16v14H4z" />
+            <path d="M8 5v14M4 9h4M8 14h12" />
+            <path d="m14 8 1.5 2 2-2" />
+        </svg>
+        <span class="session-expansion-preview" aria-hidden="true">
+            @foreach (var expansion in Expansions)
+            {
+                <span class="session-preview-row">@expansion.Name</span>
+            }
+        </span>
+    </span>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<GameExpansionResult>? Expansions { get; set; }
+    private string Label => $"Uitbreidingen: {string.Join(", ", Expansions?.Select(expansion => expansion.Name) ?? [])}";
+}

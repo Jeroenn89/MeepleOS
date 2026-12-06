@@ -110,7 +110,8 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .OrderByDescending(x => x.PlayedAt)
             .ThenByDescending(x => x.Id)
             .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Id)
+                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
+                    .ThenBy(p => p.Position).ThenByDescending(p => p.Score).ThenBy(p => p.Id)
                     .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
                         p.Score, p.Position, p.IsWinner)).ToList(),
                 x.Expansions.OrderBy(e => e.GameExpansionId)
@@ -127,13 +128,43 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .AsNoTracking()
             .Where(x => x.Id == id)
             .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Id)
+                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
+                    .ThenBy(p => p.Position).ThenByDescending(p => p.Score).ThenBy(p => p.Id)
                     .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
                         p.Score, p.Position, p.IsWinner)).ToList(),
                 x.Expansions.OrderBy(e => e.GameExpansionId)
                     .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
                         e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList()))
             .SingleOrDefaultAsync();
+    }
+
+    public async Task<GameSessionResult?> UpdateNotesAsync(int id, string? notes)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var updated = await AccessibleSessions(db, accountId).Where(x => x.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Notes, notes));
+        return updated == 0 ? null : await GetByIdAsync(db, id);
+    }
+
+    public async Task<GameSessionResult?> UpdateExpansionsAsync(int id, IReadOnlyCollection<int> expansionIds)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var session = await AccessibleSessions(db, accountId).Include(x => x.Expansions)
+            .SingleOrDefaultAsync(x => x.Id == id);
+        if (session is null) return null;
+
+        var requested = expansionIds.ToHashSet();
+        if (await db.GameExpansions.CountAsync(x => x.BoardGameId == session.BoardGameId && requested.Contains(x.Id)) != requested.Count)
+            throw new ArgumentException("Een of meer uitbreidingen horen niet bij dit bordspel.", nameof(expansionIds));
+
+        db.GameSessionExpansions.RemoveRange(session.Expansions.Where(x => !requested.Contains(x.GameExpansionId)));
+        var linked = session.Expansions.Select(x => x.GameExpansionId).ToHashSet();
+        foreach (var expansionId in requested.Except(linked))
+            db.GameSessionExpansions.Add(new GameSessionExpansion { GameSessionId = id, GameExpansionId = expansionId });
+        await db.SaveChangesAsync();
+        return await GetByIdAsync(db, id);
     }
 
     public async Task<GameSessionResult?> UpdateAsync(int id, int boardGameId, DateOnly playedAt, string? notes,
@@ -225,7 +256,8 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .AsNoTracking()
             .Where(x => x.Id == id)
             .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Id)
+                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
+                    .ThenBy(p => p.Position).ThenByDescending(p => p.Score).ThenBy(p => p.Id)
                     .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
                         p.Score, p.Position, p.IsWinner)).ToList(),
                 x.Expansions.OrderBy(e => e.GameExpansionId)

@@ -100,7 +100,7 @@ else
                     {
                         var winners = session.Players.Where(participant => participant.IsWinner).Select(participant => participant.PlayerName).ToList();
                         <a href="/sessions/@session.Id">
-                            <span class="profile-record-main"><strong>@session.PlayedAt.ToString("dd-MM-yyyy")</strong><small>@string.Join(", ", session.Players.Select(participant => participant.PlayerName))</small></span>
+                            <span class="profile-record-main"><strong>@session.PlayedAt.ToString("dd-MM-yyyy") <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></strong><small>@string.Join(", ", session.Players.Select(participant => participant.PlayerName))</small></span>
                             <span class="game-profile-session-win">@(winners.Count == 1 ? "Winnaar" : "Winnaars"): @string.Join(", ", winners)</span>
                             <span class="profile-record-arrow" aria-hidden="true">→</span>
                         </a>

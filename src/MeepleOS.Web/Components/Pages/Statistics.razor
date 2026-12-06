@@ -197,7 +197,7 @@ else
                     var winners = session.Players.Where(player => player.IsWinner).Select(player => player.PlayerName).ToList();
                     <a href="/sessions/@session.Id">
                         <time datetime="@session.PlayedAt.ToString("yyyy-MM-dd")">@session.PlayedAt.ToString("dd MMM yyyy", Dutch)</time>
-                        <strong>@session.BoardGameName</strong>
+                        <strong>@session.BoardGameName <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></strong>
                         <span>@(winners.Count == 1 ? "Winnaar" : "Winnaars"): @string.Join(", ", winners)</span>
                     </a>
                 }
