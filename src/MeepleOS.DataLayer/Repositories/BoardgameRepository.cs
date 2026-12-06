@@ -8,7 +8,7 @@ namespace MeepleOS.DataLayer.Repositories;
 
 public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFactory, IAccountContext account) : IBoardgameRepository
 {
-    public async Task<BoardgameResult> AddAsync(string name, int minPlayers, int? maxPlayers, int estimatedMinutes)
+    public async Task<BoardgameResult> AddAsync(string name, int minPlayers, int? maxPlayers, int estimatedMinutes, bool lowestScoreWins)
     {
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -16,7 +16,8 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         var game = await db.Boardgames.FirstOrDefaultAsync(x => EF.Functions.Collate(x.Name, "NOCASE") == name);
         if (game is null)
         {
-            game = new Boardgame { Name = name, MinPlayers = minPlayers, MaxPlayers = maxPlayers, EstimatedMinutes = estimatedMinutes };
+            game = new Boardgame { Name = name, MinPlayers = minPlayers, MaxPlayers = maxPlayers,
+                EstimatedMinutes = estimatedMinutes, LowestScoreWins = lowestScoreWins };
             db.Boardgames.Add(game);
         }
         var collection = await db.AccountBoardgames.FirstOrDefaultAsync(x => x.AccountId == accountId && x.BoardGameId == game.Id);
@@ -27,7 +28,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes);
+        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, true, game.LowestScoreWins);
     }
 
     public async Task<List<BoardgameResult>> GetAllAsync()
@@ -40,7 +41,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
                 || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id))
             .OrderBy(x => x.Name)
             .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes,
-                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned)))
+                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned), x.LowestScoreWins))
             .ToListAsync();
     }
 
@@ -51,7 +52,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         return await db.Boardgames.AsNoTracking()
             .Where(x => db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned))
             .OrderBy(x => x.Name)
-            .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes))
+            .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes, true, x.LowestScoreWins))
             .ToListAsync();
     }
 
@@ -62,7 +63,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         var matches = await db.Boardgames.AsNoTracking()
             .Where(x => EF.Functions.Collate(x.Name, "NOCASE") == name)
             .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes,
-                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned)))
+                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned), x.LowestScoreWins))
             .Take(2).ToListAsync();
         if (matches.Count > 1)
             throw new InvalidOperationException($"Er staan meerdere bordspellen met de titel {name} in de catalogus.");
@@ -84,7 +85,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         }
         else collection.IsOwned = true;
         await db.SaveChangesAsync();
-        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes);
+        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, true, game.LowestScoreWins);
     }
 
     public async Task<BoardgameResult?> RemoveFromCollectionAsync(int id)
@@ -97,7 +98,7 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         collection.IsOwned = false;
         await db.SaveChangesAsync();
         var game = collection.BoardGame;
-        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, false);
+        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, false, game.LowestScoreWins);
     }
 
     public async Task<BoardgameResult?> GetByIdAsync(int id)
@@ -109,11 +110,11 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
             .Where(x => x.Id == id && (db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)
                 || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id)))
             .Select(x => new BoardgameResult(x.Id, x.Name, x.MinPlayers, x.MaxPlayers, x.EstimatedMinutes,
-                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned)))
+                db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned), x.LowestScoreWins))
             .SingleOrDefaultAsync();
     }
 
-    public async Task<BoardgameResult?> UpdateAsync(int id, string name, int minPlayers, int? maxPlayers, int estimatedMinutes)
+    public async Task<BoardgameResult?> UpdateAsync(int id, string name, int minPlayers, int? maxPlayers, int estimatedMinutes, bool lowestScoreWins)
     {
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -128,9 +129,10 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         game.MinPlayers = minPlayers;
         game.MaxPlayers = maxPlayers;
         game.EstimatedMinutes = estimatedMinutes;
+        game.LowestScoreWins = lowestScoreWins;
         await db.SaveChangesAsync();
 
-        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes);
+        return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, true, game.LowestScoreWins);
     }
 
     public async Task<bool> HasSessionsAsync(int id)

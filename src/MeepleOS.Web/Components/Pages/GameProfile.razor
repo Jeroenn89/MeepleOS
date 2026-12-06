@@ -25,6 +25,7 @@ else
             <div class="game-profile-facts">
                 <span>@game.MinPlayers–@(game.MaxPlayers?.ToString() ?? "∞") spelers</span>
                 <span>Circa @game.EstimatedMinutes minuten</span>
+                <span>@(game.LowestScoreWins ? "Laagste score wint" : "Hoogste score wint")</span>
                 <span>@expansions.Count @(expansions.Count == 1 ? "uitbreiding" : "uitbreidingen")</span>
             </div>
         </div>
@@ -47,16 +48,16 @@ else
         <div class="card profile-metric profile-time-metric"><EstimatedPlayTime Minutes="@((long)history.Count * game.EstimatedMinutes)" /></div>
         <div class="card profile-metric"><span>Laatst gespeeld</span><strong class="profile-date-value">@(history.Count == 0 ? "—" : history[0].PlayedAt.ToString("dd-MM-yyyy"))</strong></div>
         <div class="card profile-metric game-profile-high-score">
-            <span>Hoogste score ooit</span>
-            @if (highestScore is null)
+            <span>@(game.LowestScoreWins ? "Laagste score ooit" : "Hoogste score ooit")</span>
+            @if (bestScore is null)
             {
                 <strong>—</strong>
                 <small>Nog geen scores geregistreerd</small>
             }
             else
             {
-                <strong>@highestScore.Score</strong>
-                <small>Door <a href="/players/@highestScore.PlayerId">@highestScore.PlayerName</a> · <a href="/sessions/@highestScore.SessionId">@highestScore.PlayedAt.ToString("dd-MM-yyyy")</a></small>
+                <strong>@bestScore.Score</strong>
+                <small>Door <a href="/players/@bestScore.PlayerId">@bestScore.PlayerName</a> · <a href="/sessions/@bestScore.SessionId">@bestScore.PlayedAt.ToString("dd-MM-yyyy")</a></small>
             }
         </div>
     </section>

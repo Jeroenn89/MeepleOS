@@ -127,6 +127,9 @@ namespace MeepleOS.DataLayer.Migrations
                     b.Property<int>("EstimatedMinutes")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("LowestScoreWins")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("MaxPlayers")
                         .HasColumnType("INTEGER");
 

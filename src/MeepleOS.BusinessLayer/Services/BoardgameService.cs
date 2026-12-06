@@ -3,11 +3,13 @@ using MeepleOS.BusinessLayer.Repositories;
 
 namespace MeepleOS.BusinessLayer.Services;
 
-public sealed record BoardgameResult(int Id, string Name, int MinPlayers, int? MaxPlayers, int EstimatedMinutes, bool IsOwned = true);
+public sealed record BoardgameResult(int Id, string Name, int MinPlayers, int? MaxPlayers, int EstimatedMinutes,
+    bool IsOwned = true, bool LowestScoreWins = false);
 
 public sealed class BoardgameService(IBoardgameRepository boardgames)
 {
-    public async Task<BoardgameResult> AddAsync(string name, int minPlayers, int? maxPlayers, int estimatedMinutes)
+    public async Task<BoardgameResult> AddAsync(string name, int minPlayers, int? maxPlayers, int estimatedMinutes,
+        bool lowestScoreWins = false)
     {
         name = name?.Trim() ?? "";
 
@@ -20,7 +22,7 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
         if (estimatedMinutes < 1)
             throw new ArgumentException("De geschatte speelduur moet minimaal 1 minuut zijn.", nameof(estimatedMinutes));
 
-        return await boardgames.AddAsync(name, minPlayers, maxPlayers, estimatedMinutes);
+        return await boardgames.AddAsync(name, minPlayers, maxPlayers, estimatedMinutes, lowestScoreWins);
     }
 
     public Task<List<BoardgameResult>> GetAllAsync() => boardgames.GetAllAsync();
@@ -35,7 +37,7 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
     {
         var game = await FindInCatalogAsync(name)
             ?? throw new ArgumentException("Dit bordspel staat niet in de algemene catalogus.", nameof(name));
-        return await boardgames.AddAsync(game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes);
+        return await boardgames.AddAsync(game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, game.LowestScoreWins);
     }
 
     public async Task<BoardgameResult> AddToCollectionAsync(int id)
@@ -67,6 +69,7 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
         var newMin = current.MinPlayers;
         var newMax = current.MaxPlayers;
         var newMinutes = current.EstimatedMinutes;
+        var lowestScoreWins = current.LowestScoreWins;
         foreach (var property in changes.EnumerateObject())
         {
             switch (property.Name)
@@ -86,6 +89,11 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
                 case "estimatedMinutes":
                     newMinutes = ReadInt(property.Value, "De geschatte speelduur", changes);
                     break;
+                case "lowestScoreWins":
+                    if (property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        throw new ArgumentException("lowestScoreWins moet true of false zijn.", nameof(changes));
+                    lowestScoreWins = property.Value.GetBoolean();
+                    break;
                 default:
                     throw new ArgumentException($"Onbekend wijzigingsveld: {property.Name}.", nameof(changes));
             }
@@ -100,7 +108,7 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
         if (newMinutes < 1)
             throw new ArgumentException("De geschatte speelduur moet minimaal 1 minuut zijn.", nameof(changes));
 
-        return await boardgames.UpdateAsync(id, newName, newMin, newMax, newMinutes)
+        return await boardgames.UpdateAsync(id, newName, newMin, newMax, newMinutes, lowestScoreWins)
             ?? throw new ArgumentException("Het bordspel bestaat niet meer.", nameof(id));
     }
 

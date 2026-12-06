@@ -17,7 +17,7 @@ public partial class GameProfile
     private List<ChartItem> trend = [];
     private List<ChartItem> participants = [];
     private List<ChartItem> winners = [];
-    private HighScore? highestScore;
+    private HighScore? bestScore;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -27,12 +27,13 @@ public partial class GameProfile
 
         history = (await Sessions.GetAllAsync(boardGameId: Id))
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
-        highestScore = history
+        var scoredPlays = history
             .SelectMany(session => session.Players
                 .Where(player => player.Score.HasValue)
                 .Select(player => new HighScore(session.Id, session.PlayedAt,
-                    player.PlayerId, player.PlayerName, player.Score!.Value)))
-            .OrderByDescending(result => result.Score)
+                    player.PlayerId, player.PlayerName, player.Score!.Value)));
+        bestScore = (game.LowestScoreWins ? scoredPlays.OrderBy(result => result.Score)
+                : scoredPlays.OrderByDescending(result => result.Score))
             .ThenBy(result => result.PlayedAt)
             .ThenBy(result => result.SessionId)
             .FirstOrDefault();

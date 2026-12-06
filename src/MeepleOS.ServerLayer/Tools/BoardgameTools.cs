@@ -9,8 +9,9 @@ namespace MeepleOS.ServerLayer.Tools;
 public sealed class BoardgameTools(BoardgameService boardgames)
 {
     [McpServerTool(Name = "add_boardgame"), Description("Voeg een bordspel toe. maxPlayers is verplicht: geef een getal op, of expliciet null als het spel geen vast maximum heeft (bijvoorbeeld 'onbeperkt aantal spelers' of 'geen maximum'). Vraag om verduidelijking als het maximum onbekend is.")]
-    public Task<BoardgameResult> AddBoardgame(string name, int minPlayers, int? maxPlayers, int estimatedMinutes) =>
-        boardgames.AddAsync(name, minPlayers, maxPlayers, estimatedMinutes);
+    public Task<BoardgameResult> AddBoardgame(string name, int minPlayers, int? maxPlayers, int estimatedMinutes,
+        bool lowestScoreWins = false) =>
+        boardgames.AddAsync(name, minPlayers, maxPlayers, estimatedMinutes, lowestScoreWins);
 
     [McpServerTool(Name = "get_boardgames"), Description("Haal bordspellen op die dit account bezit of heeft gespeeld; isOwned geeft bezit aan.")]
     public Task<List<BoardgameResult>> GetBoardgames() => boardgames.GetAllAsync();

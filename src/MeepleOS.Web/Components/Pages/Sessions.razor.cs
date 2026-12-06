@@ -19,6 +19,8 @@ public partial class Sessions
     private int playerId;
     private int withPlayerId;
     private bool onlyWithNotes;
+    private DateTime? fromDate;
+    private DateTime? toDate;
     private bool queryInitialized;
     private int? appliedPlayerQuery;
     private int? appliedWithPlayerQuery;
@@ -53,6 +55,8 @@ public partial class Sessions
         playerId = 0;
         withPlayerId = 0;
         onlyWithNotes = false;
+        fromDate = null;
+        toDate = null;
         Navigation.NavigateTo("/sessions", replace: true);
     }
 
@@ -78,7 +82,9 @@ public partial class Sessions
         (gameId == 0 || session.BoardGameId == gameId)
         && (playerId == 0 || session.Players.Any(player => player.PlayerId == playerId))
         && (withPlayerId == 0 || session.Players.Any(player => player.PlayerId == withPlayerId))
-        && (!onlyWithNotes || !string.IsNullOrWhiteSpace(session.Notes));
+        && (!onlyWithNotes || !string.IsNullOrWhiteSpace(session.Notes))
+        && (!fromDate.HasValue || session.PlayedAt >= DateOnly.FromDateTime(fromDate.Value))
+        && (!toDate.HasValue || session.PlayedAt <= DateOnly.FromDateTime(toDate.Value));
 
     private sealed record PlayedGame(int Id, string Name);
 }

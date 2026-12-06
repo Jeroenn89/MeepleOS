@@ -26,6 +26,12 @@ public partial class Manage
     private int minPlayers = 2;
     private int? maxPlayers = 4;
     private int duration = 45;
+    private bool lowestScoreWins;
+    private string scoreRuleSelection
+    {
+        get => lowestScoreWins ? "lowest" : "highest";
+        set => lowestScoreWins = value == "lowest";
+    }
 
     private int editExpansionId;
     private int expansionGameId;
@@ -178,6 +184,7 @@ public partial class Manage
             minPlayers = 2;
             maxPlayers = 4;
             duration = 45;
+            lowestScoreWins = false;
             return;
         }
 
@@ -185,6 +192,7 @@ public partial class Manage
         minPlayers = game.MinPlayers;
         maxPlayers = game.MaxPlayers;
         duration = game.EstimatedMinutes;
+        lowestScoreWins = game.LowestScoreWins;
     }
 
     private void LoadExpansion()
@@ -312,7 +320,7 @@ public partial class Manage
     {
         if (editGameId == 0)
         {
-            await GameService.AddAsync(gameName, minPlayers, maxPlayers, duration);
+            await GameService.AddAsync(gameName, minPlayers, maxPlayers, duration, lowestScoreWins);
         }
         else
         {
@@ -321,13 +329,14 @@ public partial class Manage
                 name = gameName,
                 minPlayers,
                 maxPlayers,
-                estimatedMinutes = duration
+                estimatedMinutes = duration,
+                lowestScoreWins
             });
             await GameService.UpdateAsync(editGameId, changes);
         }
     }, editGameId == 0 ? "add_boardgame" : "update_boardgame",
         new { id = editGameId == 0 ? (int?)null : editGameId, name = gameName,
-            minPlayers, maxPlayers, estimatedMinutes = duration });
+            minPlayers, maxPlayers, estimatedMinutes = duration, lowestScoreWins });
 
     private Task SaveExpansion() => Run(async () =>
     {

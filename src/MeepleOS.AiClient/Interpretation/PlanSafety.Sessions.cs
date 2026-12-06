@@ -9,7 +9,7 @@ internal static partial class PlanSafety
         ActionPlan session, string command, HashSet<string> games, HashSet<string> players,
         List<(string? Game, string Name)> expansions, List<ActionPlan> prepared,
         IReadOnlyList<GameSearchHit>? searchHits, Action<string>? onTrace, string? verifiedGameName,
-        string? selfPlayerName)
+        string? selfPlayerName, IReadOnlyList<Item> boardgames)
     {
         var refersToSelf = Regex.IsMatch(command, @"\b(?:ik|mij|mezelf)\b", RegexOptions.IgnoreCase);
         if (refersToSelf && selfPlayerName is null)
@@ -85,7 +85,9 @@ internal static partial class PlanSafety
         if (session.Winners.Count == 0 && participants.Count > 0 && participants.All(p => p.Score.HasValue))
         {
             var derived = SessionWinnerResolver.Resolve(
-                participants.Select((p, index) => new SessionPlayerInput(index + 1, p.Score, p.Position)).ToArray(), null);
+                participants.Select((p, index) => new SessionPlayerInput(index + 1, p.Score, p.Position)).ToArray(), null,
+                boardgames.FirstOrDefault(game => Names.Equals(game.Name, session.Boardgame))?.LowestScoreWins == true
+                    ? ScoreWinRule.Lowest : ScoreWinRule.Highest);
             session.Winners = derived.Select(id => participants[id - 1].Name).ToList();
         }
         if (session.Winners.Count == 0)

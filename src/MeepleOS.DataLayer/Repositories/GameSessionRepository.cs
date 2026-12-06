@@ -8,6 +8,18 @@ namespace MeepleOS.DataLayer.Repositories;
 
 public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbFactory, IAccountContext account) : IGameSessionRepository
 {
+    public async Task<bool> GetLowestScoreWinsAsync(int boardGameId)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.Boardgames
+            .Where(x => x.Id == boardGameId &&
+                (db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)
+                 || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id)))
+            .Select(x => x.LowestScoreWins)
+            .SingleOrDefaultAsync();
+    }
+
     public async Task<bool> BoardgameExistsAsync(int boardGameId)
     {
         var accountId = await account.GetAccountIdAsync();
@@ -111,7 +123,8 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .ThenByDescending(x => x.Id)
             .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
                 x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                    .ThenBy(p => p.Position).ThenByDescending(p => p.Score).ThenBy(p => p.Id)
+                    .ThenBy(p => p.Position)
+                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
                     .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
                         p.Score, p.Position, p.IsWinner)).ToList(),
                 x.Expansions.OrderBy(e => e.GameExpansionId)
@@ -129,7 +142,8 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .Where(x => x.Id == id)
             .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
                 x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                    .ThenBy(p => p.Position).ThenByDescending(p => p.Score).ThenBy(p => p.Id)
+                    .ThenBy(p => p.Position)
+                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
                     .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
                         p.Score, p.Position, p.IsWinner)).ToList(),
                 x.Expansions.OrderBy(e => e.GameExpansionId)
@@ -257,7 +271,8 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .Where(x => x.Id == id)
             .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
                 x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                    .ThenBy(p => p.Position).ThenByDescending(p => p.Score).ThenBy(p => p.Id)
+                    .ThenBy(p => p.Position)
+                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
                     .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
                         p.Score, p.Position, p.IsWinner)).ToList(),
                 x.Expansions.OrderBy(e => e.GameExpansionId)

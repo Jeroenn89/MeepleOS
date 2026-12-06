@@ -5,6 +5,7 @@ namespace MeepleOS.BusinessLayer.Repositories;
 public interface IGameSessionRepository
 {
     Task<bool> BoardgameExistsAsync(int boardGameId);
+    Task<bool> GetLowestScoreWinsAsync(int boardGameId);
     Task<HashSet<int>> GetExistingPlayerIdsAsync(IReadOnlyCollection<int> playerIds);
     Task<HashSet<int>> GetExistingExpansionIdsAsync(int boardGameId, IReadOnlyCollection<int> expansionIds);
     Task<GameSessionResult> AddAsync(int boardGameId, DateOnly playedAt, string? notes,

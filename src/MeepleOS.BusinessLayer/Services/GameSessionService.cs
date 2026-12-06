@@ -64,10 +64,12 @@ public sealed class GameSessionService(IGameSessionRepository sessions)
 
     public async Task<GameSessionResult> RecordAsync(int boardGameId, DateOnly playedAt,
         IReadOnlyList<SessionPlayerInput> players, IReadOnlyCollection<int>? winnerPlayerIds = null, string? notes = null,
-        IReadOnlyCollection<int>? expansionIds = null, ScoreWinRule scoreWinRule = ScoreWinRule.Highest)
+        IReadOnlyCollection<int>? expansionIds = null, ScoreWinRule? scoreWinRule = null)
     {
         expansionIds ??= [];
-        var winners = SessionWinnerResolver.Resolve(players, winnerPlayerIds, scoreWinRule);
+        var rule = scoreWinRule ?? (await sessions.GetLowestScoreWinsAsync(boardGameId)
+            ? ScoreWinRule.Lowest : ScoreWinRule.Highest);
+        var winners = SessionWinnerResolver.Resolve(players, winnerPlayerIds, rule);
         await ValidateAsync(boardGameId, playedAt, players, winners, expansionIds);
         notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
 

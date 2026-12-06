@@ -17,7 +17,7 @@
     <p class="error">@error</p>
 }
 <section class="card manage-section @(openSection == 0 ? "is-open" : "")">
-    <button type="button" class="manage-section-toggle" aria-expanded="@(openSection == 0)" @onclick="() => OpenSection(0)"><span class="manage-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r=".8" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r=".8" fill="currentColor" stroke="none"/></svg></span><span class="manage-summary-text"><strong>Bordspel</strong><small>Naam, spelersaantal en speelduur</small></span></button>
+    <button type="button" class="manage-section-toggle" aria-expanded="@(openSection == 0)" @onclick="() => OpenSection(0)"><span class="manage-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r=".8" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r=".8" fill="currentColor" stroke="none"/></svg></span><span class="manage-summary-text"><strong>Bordspel</strong><small>Naam, spelersaantal, speelduur en scoreregel</small></span></button>
     <div class="manage-section-content" inert="@(openSection != 0)"><div class="manage-section-content-inner">
     <div class="manage-existing">
         <div class="manage-block-heading"><h2>Nieuw of bestaand</h2><p>Zoek hier een bestaand bordspel om te bewerken. Voor een nieuw spel vul je de spelgegevens hieronder in en klik je op opslaan.</p></div>
@@ -63,6 +63,13 @@
         <label>
             Speelduur in minuten
             <input type="number" min="1" @bind="duration" />
+        </label>
+        <label>
+            Winnaar op basis van score
+            <select @bind="scoreRuleSelection">
+                <option value="highest">Hoogste score wint</option>
+                <option value="lowest">Laagste score wint</option>
+            </select>
         </label>
         </div>
     </div>

@@ -201,6 +201,19 @@ try
         (await db.Players.SingleAsync(p => p.Id == pallas.Id)).AccountId = null;
         await db.SaveChangesAsync();
     }
+    var lowGame = await boardgames.AddAsync("Laagste wint", 2, 4, 30, lowestScoreWins: true);
+    Check((await boardgames.GetAllAsync()).Single(g => g.Id == lowGame.Id).LowestScoreWins,
+        "scoreregel wordt bij het bordspel opgeslagen");
+    var lowSession = await sessions.RecordAsync(lowGame.Id, date,
+        [new(jeroen.Id, 12), new(lowercasePlayer.Id, 23)]);
+    Check(lowSession.Players.Single(p => p.PlayerId == jeroen.Id).IsWinner
+        && lowSession.Players.First().PlayerId == jeroen.Id,
+        "laagste score wint automatisch en staat bovenaan");
+    await boardgames.UpdateAsync(lowGame.Id, JsonSerializer.SerializeToElement(new { lowestScoreWins = false }));
+    Check(!(await boardgames.GetAllAsync()).Single(g => g.Id == lowGame.Id).LowestScoreWins,
+        "scoreregel kan worden gewijzigd");
+    await sessions.DeleteAsync(lowSession.Id);
+    await boardgames.DeleteAsync(lowGame.Id);
     await sessions.DeleteAsync(session.Id); await sessions.DeleteAsync(automatic.Id); await sessions.DeleteAsync(explicitWinner.Id); await expansions.DeleteAsync(expansion.Id); await players.DeleteAsync(pallas.Id); await players.DeleteAsync(legacyPlayer.Id); await players.DeleteAsync(lowercasePlayer.Id); await boardgames.DeleteAsync(game.Id);
     Check((await sessions.GetAllAsync()).Count == 0, "verwijderen");
     var unplayed = await boardgames.AddAsync("Ongespeeld", 1, 4, 30);

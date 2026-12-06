@@ -87,7 +87,8 @@ public sealed partial class CommandProcessor
         static List<Item> Read(JsonElement array) => array.EnumerateArray().Select(x => new Item(
             x.GetProperty("id").GetInt32(), x.GetProperty("name").GetString()!,
             x.TryGetProperty("boardGameId", out var id) ? id.GetInt32() : null,
-            !x.TryGetProperty("isOwned", out var owned) || owned.ValueKind == JsonValueKind.True)).ToList();
+            !x.TryGetProperty("isOwned", out var owned) || owned.ValueKind == JsonValueKind.True,
+            LowestScoreWins: x.TryGetProperty("lowestScoreWins", out var lowest) && lowest.ValueKind == JsonValueKind.True)).ToList();
         var selfName = me.TryGetProperty("playerName", out var playerName) && playerName.ValueKind == JsonValueKind.String
             ? playerName.GetString() : null;
         return new Catalog(Read(games), Read(players), Read(expansions), selfName);

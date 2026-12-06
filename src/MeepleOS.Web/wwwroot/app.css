@@ -440,10 +440,6 @@ h3 {
 .collection-view-names .game-collection-details, .collection-view-names .player-collection-stats, .collection-view-names .player-collection-avatar { display: none; }
 .sessions-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .sessions-heading .intro { margin: 0; }
-.sessions-filters { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 1.5rem 0 2rem; }
-.sessions-notes-filter { display: flex; align-items: center; gap: .55rem; min-height: 44px; white-space: nowrap; }
-.sessions-notes-filter input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
-.sessions-filters .filter-clear-button { justify-self: end; }
 .sessions-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
 .sessions-list-heading h2 { margin: 0; font-size: 1.35rem; }
 .sessions-list-heading span { color: var(--muted); font-size: .9rem; }
@@ -487,6 +483,17 @@ h3 {
 .sessions-empty strong { color: var(--ink); font-size: 1.1rem; }
 .sessions-empty p { margin: .45rem 0 0; }
 
+.updates-page { max-width: 920px; margin: 0 auto 3rem; }
+.updates-day { margin-top: 1.7rem; }
+.updates-day h2 { margin: 0 0 .65rem; font-size: 1.18rem; }
+.updates-list { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.updates-list li { display: grid; grid-template-columns: 7rem minmax(0,1fr); align-items: baseline; gap: .8rem; padding: .8rem 1rem; border: 1px solid var(--line-soft); border-radius: .35rem; background: var(--surface); }
+.updates-type { color: var(--accent-strong); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.updates-title { min-width: 0; line-height: 1.4; }
+@media (max-width: 600px) {
+    .updates-list li { grid-template-columns: minmax(0,1fr); gap: .3rem; }
+}
+
 @media(max-width:1000px) {
     .game-collection-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
@@ -498,7 +505,6 @@ h3 {
     .collection-view-toolbar > span { grid-column: 1 / -1; }
     .collection-view-toolbar button { padding: .55rem .2rem; }
     .collection-view-names .game-collection-card h2 { font-size: 1.15rem; }
-    .sessions-filters { grid-template-columns: 1fr; }
     .session-card { grid-template-columns: 68px minmax(0,1fr) 28px; gap: .75rem; padding: .8rem; }
     .session-date { min-height: 68px; }
     .session-date strong { font-size: 1.5rem; }
@@ -535,6 +541,23 @@ h3 {
     border: 1px solid var(--line);
     padding: 1rem;
     border-radius: .35rem;
+}
+
+.filters.sessions-filters {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 1rem;
+    margin: 1.5rem 0 2rem;
+}
+.sessions-filters > label { min-width: 0; }
+.sessions-notes-filter { display: flex; align-items: center; gap: .55rem; min-height: 46px; align-self: end; }
+.sessions-notes-filter input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.sessions-filters .filter-clear-button { grid-column: 1 / -1; justify-self: end; }
+@media (max-width: 900px) {
+    .filters.sessions-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+    .filters.sessions-filters { grid-template-columns: minmax(0,1fr); }
+    .sessions-filters .filter-clear-button { justify-self: start; }
 }
 
 button.filter-clear-button, a.filter-clear-button { display: inline-flex; align-items: center; justify-content: center; justify-self: start; width: auto; min-height: 32px; padding: .3rem .6rem; border: 1px solid var(--line-soft); border-radius: .35rem; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; }

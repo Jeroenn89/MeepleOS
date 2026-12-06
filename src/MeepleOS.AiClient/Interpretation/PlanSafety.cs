@@ -134,7 +134,8 @@ internal static partial class PlanSafety
                     break;
 
                 case "record_session":
-                    PrepareSession(action, command, games, players, expansions, prepared, searchHits, onTrace, verifiedGameName, catalog.SelfPlayerName);
+                    PrepareSession(action, command, games, players, expansions, prepared, searchHits, onTrace,
+                        verifiedGameName, catalog.SelfPlayerName, catalog.Boardgames);
                     prepared.Add(action);
                     break;
 

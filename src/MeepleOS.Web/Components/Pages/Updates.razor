@@ -1,0 +1,104 @@
+@page "/updates"
+@using System.Globalization
+
+<PageTitle>Updates · MeepleOS</PageTitle>
+<div class="updates-page">
+    <header class="updates-header">
+        <h1>Updates en patches</h1>
+    </header>
+
+    @foreach (var group in History)
+    {
+        <section class="updates-day" aria-label="Updates van @group.Date.ToString("d MMMM yyyy", DutchCulture)">
+            <h2>@group.Date.ToString("d MMMM yyyy", DutchCulture)</h2>
+            <ol class="updates-list">
+                @foreach (var item in group.Items)
+                {
+                    <li>
+                        <span class="updates-type">@item.Type</span>
+                        <span class="updates-title">@item.Title</span>
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly CultureInfo DutchCulture = CultureInfo.GetCultureInfo("nl-NL");
+
+    private sealed record UpdateItem(string Type, string Title);
+    private sealed record UpdateGroup(DateOnly Date, UpdateItem[] Items);
+
+    private static readonly UpdateGroup[] History =
+    [
+        new(new(2026, 12, 6),
+        [
+            new("Nieuw", "Scoreregel voor laagste score en updateoverzicht toegevoegd en filters voor speelgeschiedenis verbeterd."),
+            new("Nieuw", "Rivaliteit tussen spelers toegevoegd."),
+            new("Verbetering", "Filters en hoogste scores bij spelprofielen verbeterd en de melding bij verbroken verbinding opgefrist."),
+            new("Nieuw", "Potjes direct bewerken met statusiconen, previews en sortering van uitslagen.")
+        ]),
+        new(new(2026, 12, 1),
+        [
+            new("Verbetering", "Thema op beheer-, account- en mobiele pagina's bijgewerkt."),
+            new("Nieuw", "Donkere modus toegevoegd."),
+            new("Verbetering", "Winnaars uitgelicht bij recente potjes op het dashboard."),
+            new("Verbetering", "Collectiebediening en navigatie tussen profielen, potjes en statistieken verbeterd.")
+        ]),
+        new(new(2026, 11, 30), [new("Verbetering", "Beheerpagina bijgewerkt.")]),
+        new(new(2026, 11, 28), [new("Patch", "Deelnemers kunnen gedeelde potjes weer bewerken.")]),
+        new(new(2026, 11, 26), [new("Verbetering", "Beheerpagina opnieuw ontworpen.")]),
+        new(new(2026, 11, 25),
+        [
+            new("Patch", "Speelduur blijft binnen dashboardkaarten en potjes linken naar het spelprofiel."),
+            new("Nieuw", "Activiteitenlog toegevoegd en AI-chat en mobiele weergave verbeterd.")
+        ]),
+        new(new(2026, 11, 24), [new("Verbetering", "Accountbeheer, spelcollecties en het ontdekken van spellen verbeterd.")]),
+        new(new(2026, 11, 23), [new("Nieuw", "Ondersteuning voor meerdere accounts toegevoegd.")]),
+        new(new(2026, 11, 19),
+        [
+            new("Patch", "Focusrand bij paginatitels hersteld."),
+            new("Verbetering", "Mobiele navigatie en pagina-indelingen verbeterd.")
+        ]),
+        new(new(2026, 11, 17),
+        [
+            new("Patch", "Herkenning van speltitels verbeterd en uitgeversgegevens voorrang gegeven."),
+            new("Nieuw", "Pop-up voor het spelrad toegevoegd."),
+            new("Verbetering", "Interface, zoeken en mobiele indeling verbeterd.")
+        ]),
+        new(new(2026, 11, 16),
+        [
+            new("Verbetering", "Papierstijl en animaties voor dashboard, spellen en chat toegevoegd."),
+            new("Verbetering", "Grafiekontwerp bijgewerkt."),
+            new("Verbetering", "AI-chat en spelrad verbeterd."),
+            new("Nieuw", "Spelrad toegevoegd."),
+            new("Verbetering", "Nieuwe indeling voor alle pagina's.")
+        ]),
+        new(new(2026, 11, 13),
+        [
+            new("Verbetering", "AI-chat met statistieken en context verbeterd."),
+            new("Verbetering", "Spelzoekresultaten met keuzes en betrouwbaardere AI-chat toegevoegd."),
+            new("Verbetering", "Bordspellen zoeken en herkennen verbeterd."),
+            new("Verbetering", "Bordspellen zoeken en AI-validatie verbeterd.")
+        ]),
+        new(new(2026, 11, 12),
+        [
+            new("Nieuw", "Chat geschikt gemaakt voor kleine schermen."),
+            new("Nieuw", "Tavily-zoekfunctie toegevoegd aan de Gemini-client."),
+            new("Documentatie", "Instructies voor de AI-agent bijgewerkt."),
+            new("Nieuw", "Website en AI-client toegevoegd.")
+        ]),
+        new(new(2026, 11, 11),
+        [
+            new("Verbetering", "Maximumaantal spelers optioneel gemaakt."),
+            new("Verbetering", "Code leesbaarder gemaakt."),
+            new("Nieuw", "Uitbreidingen voor bordspellen toegevoegd."),
+            new("Nieuw", "Bordspellen, spelers en potjes kunnen worden toegevoegd, bekeken, gewijzigd en verwijderd."),
+            new("Nieuw", "Spelstatistieken en ranglijsten toegevoegd."),
+            new("Nieuw", "Potjes registreren en beheren toegevoegd."),
+            new("Basis", "Projectarchitectuur opgezet.")
+        ]),
+        new(new(2026, 11, 10), [new("Basis", "MeepleOS-project geïnitialiseerd.")])
+    ];
+}

@@ -41,6 +41,14 @@
             }
         </select>
     </label>
+    <label>
+        Vanaf
+        <input type="date" @bind="fromDate" @bind:format="yyyy-MM-dd" />
+    </label>
+    <label>
+        Tot en met
+        <input type="date" @bind="toDate" @bind:format="yyyy-MM-dd" />
+    </label>
     <label class="sessions-notes-filter">
         <input type="checkbox" @bind="onlyWithNotes" />
         Alleen potjes met opmerking
