@@ -122,7 +122,11 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
             db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id));
         if (game is null)
             return null;
-        if (await db.AccountBoardgames.AnyAsync(x => x.BoardGameId == id && x.AccountId != accountId))
+        // De scoreregel hoort bij het gedeelde catalogusspel en mag voor alle accounts worden gecorrigeerd.
+        // Andere spelgegevens blijven beschermd wanneer het spel in meerdere collecties staat.
+        if (await db.AccountBoardgames.AnyAsync(x => x.BoardGameId == id && x.AccountId != accountId)
+            && (game.Name != name || game.MinPlayers != minPlayers || game.MaxPlayers != maxPlayers
+                || game.EstimatedMinutes != estimatedMinutes))
             throw new InvalidOperationException("Dit bordspel is gedeeld en kan niet rechtstreeks worden gewijzigd.");
 
         game.Name = name;

@@ -155,6 +155,23 @@ try
     Check((await new StatisticsService(new GameSessionRepository(factory, roanContext), new PlayerRepository(factory, roanContext),
         new BoardgameRepository(factory, roanContext)).GetPlayStatisticsAsync()).TotalPlays == oldRoanCount + 1,
         "gedeeld potje telt eenmaal mee in Roans statistiek");
+    await boardgames.UpdateAsync(game.Id, JsonSerializer.SerializeToElement(new { lowestScoreWins = true }));
+    Check((await boardgames.GetAllAsync()).Single(g => g.Id == game.Id).LowestScoreWins
+        && (await roanGames.GetAllAsync()).Single(g => g.Id == game.Id).LowestScoreWins,
+        "scoreregel van gedeeld bordspel is voor beide accounts bijgewerkt");
+    var sharedScoreSession = await sessions.RecordAsync(game.Id, date.AddDays(5),
+        [new(jeroen.Id, 12), new(pallas.Id, 23)]);
+    Check(sharedScoreSession.Players.Single(p => p.PlayerId == jeroen.Id).IsWinner,
+        "gewijzigde scoreregel bepaalt de winnaar van een nieuw potje");
+    await sessions.DeleteAsync(sharedScoreSession.Id);
+    var deniedSharedDetailsUpdate = false;
+    try { await boardgames.UpdateAsync(game.Id, JsonSerializer.SerializeToElement(new { name = "Ander spel" })); }
+    catch (InvalidOperationException) { deniedSharedDetailsUpdate = true; }
+    Check(deniedSharedDetailsUpdate, "andere gegevens van gedeeld bordspel blijven beschermd");
+    var deniedUnrelatedGameUpdate = false;
+    try { await unrelatedGames.UpdateAsync(game.Id, JsonSerializer.SerializeToElement(new { lowestScoreWins = false })); }
+    catch (ArgumentException) { deniedUnrelatedGameUpdate = true; }
+    Check(deniedUnrelatedGameUpdate, "account zonder bordspel kan de scoreregel niet wijzigen");
     var deniedDelete = false;
     try { await roanSessions.DeleteAsync(shared.Id); }
     catch (ArgumentException) { deniedDelete = true; }
