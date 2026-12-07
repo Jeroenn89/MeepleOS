@@ -51,7 +51,7 @@ else
             var playLabel = playCount == 0 ? "nog niet gespeeld" : $"{playCount} keer gespeeld";
             var ariaLabel = $"{game.Name}, {ownershipLabel}{playLabel}";
             var hasPhoto = photoIds.Contains(game.Id);
-            <a class="card game-collection-card @(hasPhoto ? "game-card-has-photo" : "") @(!game.IsOwned ? "game-card-not-owned" : cardDecorations.GetValueOrDefault(game.Id))" href="/games/@game.Id" aria-label="@ariaLabel">
+            <a @key="game.Id" class="card game-collection-card @(hasPhoto ? "game-card-has-photo" : "") @(!game.IsOwned ? "game-card-not-owned" : cardDecorations.GetValueOrDefault(game.Id))" href="/games/@game.Id" aria-label="@ariaLabel">
                 <div class="game-card-header">
                     @if (hasPhoto && viewMode != "names")
                     {
