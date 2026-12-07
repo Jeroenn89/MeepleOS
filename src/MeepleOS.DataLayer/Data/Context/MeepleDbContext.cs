@@ -7,6 +7,9 @@ namespace MeepleOS.DataLayer.Data.Context;
 public sealed class MeepleDbContext(DbContextOptions<MeepleDbContext> options) : IdentityDbContext<MeepleUser>(options)
 {
     public DbSet<AccountBoardgame> AccountBoardgames => Set<AccountBoardgame>();
+    public DbSet<BoardgamePhotoSearch> BoardgamePhotoSearches => Set<BoardgamePhotoSearch>();
+    public DbSet<BoardgamePhotoSearchAttempt> BoardgamePhotoSearchAttempts => Set<BoardgamePhotoSearchAttempt>();
+    public DbSet<BoardgamePhotoCandidate> BoardgamePhotoCandidates => Set<BoardgamePhotoCandidate>();
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
     public DbSet<AccountPlayer> AccountPlayers => Set<AccountPlayer>();
     public DbSet<AccountGameSession> AccountGameSessions => Set<AccountGameSession>();
@@ -32,6 +35,16 @@ public sealed class MeepleDbContext(DbContextOptions<MeepleDbContext> options) :
         modelBuilder.Entity<AccountBoardgame>().HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<AccountBoardgame>().HasOne(x => x.BoardGame).WithMany().HasForeignKey(x => x.BoardGameId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<AccountBoardgame>().HasIndex(x => x.BoardGameId);
+        modelBuilder.Entity<BoardgamePhotoSearch>().HasKey(x => new { x.AccountId, x.BoardGameId });
+        modelBuilder.Entity<BoardgamePhotoSearch>().HasOne(x => x.Account).WithMany()
+            .HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<BoardgamePhotoSearch>().HasOne(x => x.BoardGame).WithMany()
+            .HasForeignKey(x => x.BoardGameId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<BoardgamePhotoSearch>().HasIndex(x => new { x.Status, x.LastAttemptUtc });
+        modelBuilder.Entity<BoardgamePhotoSearchAttempt>().HasIndex(x => x.StartedUtc);
+        modelBuilder.Entity<BoardgamePhotoCandidate>().HasOne(x => x.Search).WithMany()
+            .HasForeignKey(x => new { x.AccountId, x.BoardGameId }).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<BoardgamePhotoCandidate>().HasIndex(x => new { x.AccountId, x.BoardGameId });
         modelBuilder.Entity<AccountPlayer>().HasKey(x => new { x.AccountId, x.PlayerId });
         modelBuilder.Entity<AccountPlayer>().HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<AccountPlayer>().HasOne(x => x.Player).WithMany().HasForeignKey(x => x.PlayerId).OnDelete(DeleteBehavior.Restrict);

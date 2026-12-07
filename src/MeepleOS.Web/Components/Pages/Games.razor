@@ -1,30 +1,32 @@
 @page "/games"
+@implements IAsyncDisposable
 @inject BoardgameService GameService
 @inject GameSessionService SessionService
 @inject BoardgamePhotoService Photos
 <PageTitle>Bordspellen · MeepleOS</PageTitle>
 <h1>Bordspelcollectie</h1>
+<p class="game-photo-search-link"><a href="/games/photos">Zoek afbeeldingen voor mijn spellen →</a></p>
 <div class="filters game-collection-filters">
     <label>
         Zoeken
-        <input @bind="search" @bind:event="oninput" placeholder="Naam bordspel?" />
+        <input @bind="search" @bind:event="oninput" @bind:after="ResetVisible" placeholder="Naam bordspel?" />
     </label>
     <label>
         Spelers
-        <input type="number" min="1" @bind="players" placeholder="Met hoeveel spelers?" />
+        <input type="number" min="1" @bind="players" @bind:after="ResetVisible" placeholder="Met hoeveel spelers?" />
     </label>
     <label>
         Max. minuten
-        <input type="number" min="1" @bind="minutes" placeholder="Maximale speeltijd" />
+        <input type="number" min="1" @bind="minutes" @bind:after="ResetVisible" placeholder="Maximale speeltijd" />
     </label>
 </div>
 <div class="collection-filter-actions">
     <div class="collection-filter-checkboxes">
         <label class="collection-visibility-filter">
-            <input type="checkbox" @bind="showPlayedNotOwned" /> Inclusief spellen buiten mijn collectie
+            <input type="checkbox" @bind="showPlayedNotOwned" @bind:after="ResetVisible" /> Inclusief spellen buiten mijn collectie
         </label>
         <label class="collection-visibility-filter">
-            <input type="checkbox" @bind="onlyPlayed" /> Alleen gespeelde spellen
+            <input type="checkbox" @bind="onlyPlayed" @bind:after="ResetVisible" /> Alleen gespeelde spellen
         </label>
     </div>
     <button type="button" class="filter-clear-button" @onclick="ResetFilters">Filters wissen</button>
@@ -40,19 +42,20 @@
 }
 else
 {
+    var filteredGames = games.Where(MatchesFilters).ToList();
     <div class="game-collection-grid collection-view-@viewMode">
-        @foreach (var game in games.Where(MatchesFilters))
+        @foreach (var game in filteredGames.Take(visibleCount))
         {
             var playCount = playCounts.GetValueOrDefault(game.Id);
             var ownershipLabel = game.IsOwned ? "" : "niet in bezit, ";
             var playLabel = playCount == 0 ? "nog niet gespeeld" : $"{playCount} keer gespeeld";
             var ariaLabel = $"{game.Name}, {ownershipLabel}{playLabel}";
-            var hasPhoto = photoUrls.TryGetValue(game.Id, out var photoUrl);
+            var hasPhoto = photoIds.Contains(game.Id);
             <a class="card game-collection-card @(hasPhoto ? "game-card-has-photo" : "") @(!game.IsOwned ? "game-card-not-owned" : cardDecorations.GetValueOrDefault(game.Id))" href="/games/@game.Id" aria-label="@ariaLabel">
                 <div class="game-card-header">
-                    @if (hasPhoto)
+                    @if (hasPhoto && viewMode != "names")
                     {
-                        <span class="game-card-cover"><img src="@photoUrl" alt="" loading="lazy" /></span>
+                        <span class="game-card-cover"><img src="/games/cover/@game.Id" alt="" loading="lazy" decoding="async" /></span>
                     }
                     <h2>@game.Name</h2>
                 </div>
@@ -77,7 +80,11 @@ else
             </a>
         }
     </div>
-    @if (!games.Any(MatchesFilters))
+    @if (filteredGames.Count > visibleCount)
+    {
+        <div class="game-collection-sentinel" @ref="loadSentinel" aria-hidden="true"></div>
+    }
+    @if (filteredGames.Count == 0)
     {
         <p class="empty">Geen bordspellen gevonden.</p>
     }

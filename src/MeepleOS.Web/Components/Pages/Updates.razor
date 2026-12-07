@@ -5,14 +5,23 @@
 <div class="updates-page">
     <header class="updates-header">
         <h1>Updates en patches</h1>
+        <div class="updates-filters" role="group" aria-label="Filter updates op type">
+            @foreach (var type in FilterTypes)
+            {
+                <button type="button" class="updates-filter @(activeType == type ? "is-active" : "")"
+                        aria-pressed="@(activeType == type)" @onclick="() => activeType = type">@type</button>
+            }
+        </div>
     </header>
 
     @foreach (var group in History)
     {
+        var visibleItems = group.Items.Where(item => activeType == "Alles" || item.Type == activeType).ToArray();
+        if (visibleItems.Length == 0) continue;
         <section class="updates-day" aria-label="Updates van @group.Date.ToString("d MMMM yyyy", DutchCulture)">
             <h2>@group.Date.ToString("d MMMM yyyy", DutchCulture)</h2>
             <ol class="updates-list">
-                @foreach (var item in group.Items)
+                @foreach (var item in visibleItems)
                 {
                     <li>
                         <span class="updates-type">@item.Type</span>
@@ -26,17 +35,34 @@
 
 @code {
     private static readonly CultureInfo DutchCulture = CultureInfo.GetCultureInfo("nl-NL");
+    private static readonly string[] FilterTypes = ["Alles", "Nieuw", "Patch", "Verbetering"];
+    private string activeType = "Alles";
 
     private sealed record UpdateItem(string Type, string Title);
     private sealed record UpdateGroup(DateOnly Date, UpdateItem[] Items);
 
     private static readonly UpdateGroup[] History =
     [
-        new(new(2026, 12, 6),
+        new(new(2026, 12, 7),
         [
+            new("Verbetering", "Updates kunnen op nieuw, patch of verbetering worden gefilterd."),
+            new("Verbetering", "Knoppen in het mobiele menu zijn gelijkmatiger uitgelijnd; accountacties krijgen meer ruimte."),
             new("Nieuw", "Optionele bordspelafbeeldingen per account op collectiekaarten en spelprofielen."),
+            new("Nieuw", "Zoek ontbrekende bordspelafbeeldingen in één keer via Tavily en beoordeel de voorstellen per spel."),
+            new("Nieuw", "Verwijder een egale witte achtergrond bij een spelomslag met voorbeeld vooraf."),
             new("Verbetering", "Profielfoto's kunnen in het kader worden geplaatst en zijn zichtbaar bij rivaliteit."),
             new("Nieuw", "Profielfoto's per account voor spelers toegevoegd; foto's kunnen worden geüpload, gewijzigd en verwijderd."),
+            new("Verbetering", "Bordspelkaarten en omslagen laden stapsgewijs tijdens het scrollen."),
+            new("Patch", "De fototelling vergelijkt alle zichtbare spellen met werkelijk opgeslagen accountfoto's."),
+            new("Verbetering", "Afbeeldingsvoorstellen zoeken gerichter naar speldozen en controleren titel, beeldbeschrijving en egale achtergrond."),
+            new("Patch", "De afbeeldingszoektaak probeert meerdere links per bron en toont ook bruikbare beelden zonder egale achtergrond ter beoordeling."),
+            new("Patch", "Spelomslagen krijgen vaste afbeeldingsvakken, gekleurde achtergronden kunnen weg en transparante PNG's blijven transparant."),
+            new("Verbetering", "Transparante lege randen rond kleine omslagen verdwijnen; grote dozen blijven volledig zichtbaar."),
+            new("Verbetering", "Gevonden omslagen worden gecontroleerd voordat ze verschijnen; YouTube-afbeeldingen worden overgeslagen."),
+            new("Verbetering", "Foto verwijderen vraagt om bevestiging en de afbeeldingszoektaak heeft geen eigen dag- of maandlimiet.")
+        ]),
+        new(new(2026, 12, 6),
+        [
             new("Verbetering", "Bordspellen filteren op gespeelde spellen en via statistieken direct naar spelers en bordspellen navigeren."),
             new("Patch", "De scoreregel van gedeelde bordspellen kan weer worden gewijzigd."),
             new("Nieuw", "Scoreregel voor laagste score en updateoverzicht toegevoegd en filters voor speelgeschiedenis verbeterd."),
@@ -91,7 +117,7 @@
         [
             new("Nieuw", "Chat geschikt gemaakt voor kleine schermen."),
             new("Nieuw", "Tavily-zoekfunctie toegevoegd aan de Gemini-client."),
-            new("Documentatie", "Instructies voor de AI-agent bijgewerkt."),
+            new("Verbetering", "Instructies voor de AI-agent bijgewerkt."),
             new("Nieuw", "Website en AI-client toegevoegd.")
         ]),
         new(new(2026, 11, 11),

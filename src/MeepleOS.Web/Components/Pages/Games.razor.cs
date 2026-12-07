@@ -1,11 +1,18 @@
 using MeepleOS.BusinessLayer.Services;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace MeepleOS.Web.Components.Pages;
 
-public partial class Games
+public partial class Games : IAsyncDisposable
 {
+    private const int PageSize = 24;
     private List<BoardgameResult>? games;
-    private Dictionary<int, string> photoUrls = [];
+    private HashSet<int> photoIds = [];
+    private int visibleCount = PageSize;
+    private ElementReference loadSentinel;
+    private DotNetObjectReference<Games>? scrollReference;
+    [Inject] private IJSRuntime Js { get; set; } = null!;
     private Dictionary<int, int> playCounts = [];
     private Dictionary<int, string> cardDecorations = [];
     private static readonly string[] DecorationStyles =
@@ -20,8 +27,9 @@ public partial class Games
     private bool onlyPlayed;
     private string viewMode = "grid";
 
-    private void ShowGrid() => viewMode = "grid";
-    private void ShowNames() => viewMode = "names";
+    private void ShowGrid() { viewMode = "grid"; ResetVisible(); }
+    private void ShowNames() { viewMode = "names"; ResetVisible(); }
+    private void ResetVisible() => visibleCount = PageSize;
 
     private void ResetFilters()
     {
@@ -30,12 +38,13 @@ public partial class Games
         minutes = null;
         showPlayedNotOwned = true;
         onlyPlayed = false;
+        ResetVisible();
     }
 
     protected override async Task OnInitializedAsync()
     {
         games = await GameService.GetAllAsync();
-        photoUrls = await Photos.GetAllAsync();
+        photoIds = await Photos.GetAvailableGameIdsAsync();
         cardDecorations = games.ToDictionary(game => game.Id,
             _ => Random.Shared.Next(5) == 0
                 ? DecorationStyles[Random.Shared.Next(DecorationStyles.Length)]
@@ -43,6 +52,32 @@ public partial class Games
         playCounts = (await SessionService.GetAllAsync())
             .GroupBy(session => session.BoardGameId)
             .ToDictionary(group => group.Key, group => group.Count());
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (games is null) return;
+        scrollReference ??= DotNetObjectReference.Create(this);
+        if (games.Count(MatchesFilters) > visibleCount)
+            await Js.InvokeVoidAsync("meepleCollectionScroll.observe", loadSentinel, scrollReference);
+        else
+            await Js.InvokeVoidAsync("meepleCollectionScroll.disconnect");
+    }
+
+    [JSInvokable]
+    public Task LoadMore() => InvokeAsync(() =>
+    {
+        if (games is null || games.Count(MatchesFilters) <= visibleCount) return;
+        visibleCount += PageSize;
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await Js.InvokeVoidAsync("meepleCollectionScroll.disconnect"); }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        scrollReference?.Dispose();
     }
 
     private bool MatchesFilters(BoardgameResult game) =>

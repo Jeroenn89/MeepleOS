@@ -20,7 +20,9 @@ else
         <div class="game-profile-intro @(photoUrl is null ? "" : "has-cover")">
             @if (photoUrl is not null)
             {
-                <div class="game-profile-cover"><img src="@photoUrl" alt="Omslag van @game.Name" /></div>
+                <div class="game-profile-cover">
+                    <img src="@photoUrl" alt="Omslag van @game.Name" />
+                </div>
             }
             <div class="game-profile-copy">
                 <div class="game-profile-heading">
@@ -56,11 +58,50 @@ else
         <label class="game-photo-action" for="boardgame-photo-upload">@(photoUrl is null ? "Toevoegen" : "Wijzigen")</label>
         @if (photoUrl is not null)
         {
-            <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="RemovePhoto">Verwijderen</button>
+            <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="ConfirmRemovePhoto">Verwijderen</button>
+            <button type="button" class="game-photo-background-action" aria-label="Egale achtergrond verwijderen" title="Egale achtergrond verwijderen"
+                    disabled="@photoBusy" @onclick="PreviewBackgroundRemoval">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 16.5 12.8 6.7a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10.5 20H6.5L3 16.5Z" />
+                    <path d="m7.5 12 5 5M10.5 20H21" />
+                </svg>
+            </button>
         }
     </div>
     @if (collectionError is not null) { <p role="alert">@collectionError</p> }
     @if (photoMessage is not null) { <p class="@(photoError ? "error" : "notice")" role="status">@photoMessage</p> }
+    @if (confirmPhotoDelete)
+    {
+        <div class="manage-dialog-backdrop" @onclick="CancelRemovePhoto">
+            <div class="manage-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="photo-delete-title" aria-describedby="photo-delete-description"
+                 @onclick:stopPropagation="true" @onkeydown="HandlePhotoDeleteKeyDown">
+                <span class="manage-dialog-eyebrow">Bevestiging</span>
+                <h2 id="photo-delete-title">Afbeelding verwijderen?</h2>
+                <p id="photo-delete-description">Weet je zeker dat je de afbeelding van <strong>@game.Name</strong> wilt verwijderen? Dit kun je niet ongedaan maken.</p>
+                <div class="manage-dialog-actions">
+                    <button type="button" class="secondary" @onclick="CancelRemovePhoto" @ref="cancelPhotoDeleteButton">Annuleren</button>
+                    <button type="button" class="danger" disabled="@photoBusy" @onclick="RemovePhoto">Ja, verwijderen</button>
+                </div>
+            </div>
+        </div>
+    }
+    @if (backgroundPreviewUrl is not null)
+    {
+        <div class="game-background-overlay" @onclick="CloseBackgroundPreview">
+            <section class="game-background-dialog" role="dialog" aria-modal="true" aria-labelledby="game-background-title" @onclick:stopPropagation>
+                <h2 id="game-background-title">Egale achtergrond verwijderen</h2>
+                <p>Controleer of de doos helemaal zichtbaar blijft.</p>
+                <div class="game-background-comparison">
+                    <div><strong>Origineel</strong><div class="game-background-image"><img src="@photoUrl" alt="Originele omslag" /></div></div>
+                    <div><strong>Zonder achtergrond</strong><div class="game-background-image"><img src="@backgroundPreviewUrl" alt="Bewerkte omslag met transparante achtergrond" /></div></div>
+                </div>
+                <div class="game-background-actions">
+                    <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="CloseBackgroundPreview">Annuleren</button>
+                    <button type="button" class="button" disabled="@photoBusy" @onclick="SaveBackgroundRemoval">Bewaren</button>
+                </div>
+            </section>
+        </div>
+    }
 
     <section class="profile-metrics game-profile-metrics" aria-label="Bordspelcijfers">
         <div class="card profile-metric"><span>Gespeelde potjes</span><strong>@history.Count</strong></div>

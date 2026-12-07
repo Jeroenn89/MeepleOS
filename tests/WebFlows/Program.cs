@@ -9,6 +9,42 @@ using Microsoft.EntityFrameworkCore;
 var path = Path.Combine(Path.GetTempPath(), $"meepleos-webflows-{Guid.NewGuid():N}.db");
 try
 {
+    Check(BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
+        "https://example.com/images/codenames-box-front.jpg", "Codenames board game box"),
+        "doosfoto met passende spelnaam wordt herkend");
+    Check(!BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
+        "https://example.com/images/other-game-box.jpg", "Other game box on Codenames page")
+        && !BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
+            "https://example.com/images/codenames-gameplay.jpg", "Codenames gameplay on table"),
+        "ander spel en open spel worden geweigerd, ook op passende pagina");
+    Check(BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
+        "https://example.com/images/codenames.jpg", "Codenames board game"),
+        "spelafbeelding zonder expliciet woord box blijft beoordeelbaar");
+    var linkedImages = await new BoardgamePhotoSearchWorker(null!,
+        new TestHttpClientFactory(new HttpClient(new TestPhotoSearchHandler("""
+            {"results":[{"title":"Codenames board game","url":"https://example.com/games/codenames",
+            "images":[{"url":"https://example.com/codenames-box.jpg"},
+                      {"url":"https://example.com/codenames-front.jpg"},
+                      {"url":"https://example.com/codenames-gameplay.jpg"}]}]}
+            """))),
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchWorker>.Instance)
+        .SearchAsync("Codenames", CancellationToken.None);
+    Check(linkedImages.Count == 2, "meerdere passende links per bron blijven beschikbaar na een geblokkeerde download");
+    var topLevelImages = await new BoardgamePhotoSearchWorker(null!,
+        new TestHttpClientFactory(new HttpClient(new TestPhotoSearchHandler("""
+            {"results":[],"images":[{"url":"https://example.com/codenames-box.jpg",
+            "description":"Codenames board game box"}]}
+            """))),
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchWorker>.Instance)
+        .SearchAsync("Codenames", CancellationToken.None);
+    Check(topLevelImages.Single().SourceUrl == topLevelImages.Single().ImageUrl,
+        "afbeelding met herkenbare titel uit algemene zoekresultaten krijgt eigen bronlink");
+    var flatBackground = BoardgameCoverCandidateFilter.HasPlainBackground(
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "box-flat.png")));
+    var tableBackground = BoardgameCoverCandidateFilter.HasPlainBackground(
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "box-table.png")));
+    Check(flatBackground && !tableBackground,
+        $"egale achtergrond wordt onderscheiden van tafeltextuur (vlak={flatBackground}, tafel={tableBackground})");
     var options = new DbContextOptionsBuilder<MeepleDbContext>().UseSqlite($"Data Source={path}").Options;
     IDbContextFactory<MeepleDbContext> factory = new TestFactory(options);
     await using (var db = await factory.CreateDbContextAsync())
@@ -138,14 +174,68 @@ try
     var roanCover = new byte[] { 255, 216, 255, 2 };
     await myGamePhotos.SetAsync(game.Id, myCover);
     Check(await roanGamePhotos.GetAsync(game.Id) is null, "bordspelfoto is per account afgeschermd");
+    Check((await myGamePhotos.GetAvailableGameIdsAsync()).SetEquals([game.Id])
+        && (await roanGamePhotos.GetAvailableGameIdsAsync()).Count == 0,
+        "collectie leest foto-ID's zonder fotodata en per account");
     await roanGamePhotos.SetAsync(game.Id, roanCover);
     Check((await roanGamePhotos.GetAsync(game.Id)) == $"data:image/jpeg;base64,{Convert.ToBase64String(roanCover)}"
         && (await myGamePhotos.GetAsync(game.Id)) == $"data:image/jpeg;base64,{Convert.ToBase64String(myCover)}"
         && (await roanGames.GetCollectionAsync()).Count == 0,
         "eigen foto van gespeeld bordspel verandert bezit of ander account niet");
+    var transparentCover = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 1 };
+    await myGamePhotos.SetWithoutBackgroundAsync(game.Id, transparentCover);
+    Check(await myGamePhotos.GetAsync(game.Id) == $"data:image/png;base64,{Convert.ToBase64String(transparentCover)}"
+        && await roanGamePhotos.GetAsync(game.Id) == $"data:image/jpeg;base64,{Convert.ToBase64String(roanCover)}",
+        "achtergrondbewerking verandert alleen de foto van het eigen account");
     await myGamePhotos.RemoveAsync(game.Id);
     Check(await myGamePhotos.GetAsync(game.Id) is null && await roanGamePhotos.GetAsync(game.Id) is not null,
         "foto verwijderen behoudt foto in ander account");
+    var mySearch = new BoardgamePhotoSearchService(factory, account, boardgames, myGamePhotos,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchService>.Instance);
+    var roanSearch = new BoardgamePhotoSearchService(factory, roanContext, roanGames, roanGamePhotos,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchService>.Instance);
+    Check(await mySearch.QueueMissingAsync() == 1 && await mySearch.QueueMissingAsync() == 0
+        && await roanSearch.QueueMissingAsync() == 0,
+        "alleen ontbrekende foto's per account komen eenmaal in de zoektaak");
+    Check((await mySearch.GetItemsAsync()).Single().BoardGameId == game.Id
+        && (await roanSearch.GetItemsAsync()).Single().Status == "with-photo",
+        "fototelling gebruikt echte accountfoto's, ook zonder zoektaak");
+    long candidateId;
+    await using (var db = await factory.CreateDbContextAsync())
+    {
+        var search = await db.BoardgamePhotoSearches.SingleAsync(x => x.AccountId == "test-account");
+        search.Status = "suggested";
+        var candidate = new BoardgamePhotoCandidate
+        {
+            AccountId = "test-account", BoardGameId = game.Id,
+            SourceUrl = "https://example.com/game", Image = myCover, ContentType = "image/jpeg"
+        };
+        db.BoardgamePhotoCandidates.Add(candidate);
+        await db.SaveChangesAsync();
+        candidateId = candidate.Id;
+    }
+    Check((await mySearch.GetItemsAsync()).Single().Candidates.Single().Id == candidateId
+        && (await roanSearch.GetItemsAsync()).Single().Status == "with-photo",
+        "alleen het eigen account ziet de bewaarde afbeelding");
+    var deniedCandidate = false;
+    try { await roanSearch.ApplyAsync(game.Id, candidateId); }
+    catch (InvalidOperationException) { deniedCandidate = true; }
+    Check(deniedCandidate, "ander account kan een voorstel niet op ID toepassen");
+    await mySearch.ApplyAsync(game.Id, candidateId);
+    Check(await myGamePhotos.GetAsync(game.Id) == $"data:image/jpeg;base64,{Convert.ToBase64String(myCover)}"
+        && await roanGamePhotos.GetAsync(game.Id) == $"data:image/jpeg;base64,{Convert.ToBase64String(roanCover)}"
+        && (await mySearch.GetItemsAsync()).Single().Status == "with-photo"
+        && (await mySearch.GetItemsAsync()).Single().Candidates.Count == 0,
+        "bewaard voorstel wordt zonder nieuwe download alleen in het eigen account toegepast");
+    await myGamePhotos.RemoveAsync(game.Id);
+    Check((await mySearch.GetItemsAsync()).Single().Status == "not-queued"
+        && await mySearch.QueueMissingAsync() == 1
+        && (await mySearch.GetItemsAsync()).Single().Status == "pending",
+        "verwijderde foto telt als ontbrekend en kan opnieuw worden gezocht");
+    await myGamePhotos.SetAsync(game.Id, myCover);
+    Check((await mySearch.GetItemsAsync()).Single().Status == "with-photo"
+        && await mySearch.QueueMissingAsync() == 0,
+        "handmatig toegevoegde foto telt als aanwezig en wordt niet gezocht");
     await using (var db = await factory.CreateDbContextAsync())
     {
         db.Users.Add(new MeepleUser { Id = "unrelated-account", UserName = "unrelated" });
@@ -293,3 +383,11 @@ sealed class TestFactory(DbContextOptions<MeepleDbContext> options) : IDbContext
 { public MeepleDbContext CreateDbContext() => new(options); }
 sealed class TestAccountContext(string id) : IAccountContext
 { public Task<string> GetAccountIdAsync() => Task.FromResult(id); }
+sealed class TestHttpClientFactory(HttpClient client) : IHttpClientFactory
+{ public HttpClient CreateClient(string name) => client; }
+sealed class TestPhotoSearchHandler(string response) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        { Content = new StringContent(response) });
+}

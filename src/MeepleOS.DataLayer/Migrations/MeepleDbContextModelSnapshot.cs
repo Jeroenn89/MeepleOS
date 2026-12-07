@@ -41,6 +41,43 @@ namespace MeepleOS.DataLayer.Migrations
                     b.ToTable("AccountBoardgames");
                 });
 
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.BoardgamePhotoCandidate", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<string>("AccountId").IsRequired().HasColumnType("TEXT");
+                    b.Property<int>("BoardGameId").HasColumnType("INTEGER");
+                    b.Property<string>("ContentType").IsRequired().HasColumnType("TEXT");
+                    b.Property<byte[]>("Image").IsRequired().HasColumnType("BLOB");
+                    b.Property<string>("SourceUrl").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("AccountId", "BoardGameId");
+                    b.ToTable("BoardgamePhotoCandidates");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.BoardgamePhotoSearch", b =>
+                {
+                    b.Property<string>("AccountId").HasColumnType("TEXT");
+                    b.Property<int>("BoardGameId").HasColumnType("INTEGER");
+                    b.Property<int>("Attempts").HasColumnType("INTEGER");
+                    b.Property<string>("CandidatesJson").HasColumnType("TEXT");
+                    b.Property<string>("Error").HasColumnType("TEXT");
+                    b.Property<DateTime?>("LastAttemptUtc").HasColumnType("TEXT");
+                    b.Property<string>("Status").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("AccountId", "BoardGameId");
+                    b.HasIndex("BoardGameId");
+                    b.HasIndex("Status", "LastAttemptUtc");
+                    b.ToTable("BoardgamePhotoSearches");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.BoardgamePhotoSearchAttempt", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<DateTime>("StartedUtc").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("StartedUtc");
+                    b.ToTable("BoardgamePhotoSearchAttempts");
+                });
+
             modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.AccountGameSession", b =>
                 {
                     b.Property<string>("AccountId")
@@ -500,6 +537,32 @@ namespace MeepleOS.DataLayer.Migrations
 
                     b.Navigation("Account");
 
+                    b.Navigation("BoardGame");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.BoardgamePhotoCandidate", b =>
+                {
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.BoardgamePhotoSearch", "Search")
+                        .WithMany()
+                        .HasForeignKey("AccountId", "BoardGameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Search");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.BoardgamePhotoSearch", b =>
+                {
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.MeepleUser", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.Boardgame", "BoardGame")
+                        .WithMany()
+                        .HasForeignKey("BoardGameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Account");
                     b.Navigation("BoardGame");
                 });
 

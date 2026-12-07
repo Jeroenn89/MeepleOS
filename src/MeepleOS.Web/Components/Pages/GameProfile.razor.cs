@@ -2,6 +2,7 @@ using MeepleOS.BusinessLayer.Services;
 using MeepleOS.Web.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
 
 namespace MeepleOS.Web.Components.Pages;
 
@@ -12,10 +13,15 @@ public partial class GameProfile
     private BoardgameResult? game;
     private string? photoUrl;
     private string? photoMessage;
+    private string? backgroundPreviewUrl;
     private bool photoError;
     private bool photoBusy;
+    private bool confirmPhotoDelete;
+    private bool focusPhotoDeleteDialog;
+    private ElementReference cancelPhotoDeleteButton;
     private int photoInputVersion;
     [Inject] private ILogger<GameProfile> Logger { get; set; } = null!;
+    [Inject] private IJSRuntime Js { get; set; } = null!;
     private bool updatingCollection;
     private string? collectionError;
     private List<GameSessionResult> history = [];
@@ -33,6 +39,8 @@ public partial class GameProfile
             return;
 
         photoUrl = await Photos.GetAsync(Id);
+        confirmPhotoDelete = false;
+        backgroundPreviewUrl = null;
         photoMessage = null;
 
         history = (await Sessions.GetAllAsync(boardGameId: Id))
@@ -70,6 +78,27 @@ public partial class GameProfile
             .ToList();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPhotoDeleteDialog) return;
+        focusPhotoDeleteDialog = false;
+        await cancelPhotoDeleteButton.FocusAsync();
+    }
+
+    private void ConfirmRemovePhoto()
+    {
+        if (photoBusy || photoUrl is null) return;
+        confirmPhotoDelete = true;
+        focusPhotoDeleteDialog = true;
+    }
+
+    private void CancelRemovePhoto() => confirmPhotoDelete = false;
+
+    private void HandlePhotoDeleteKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") CancelRemovePhoto();
+    }
+
     private async Task ToggleCollection()
     {
         if (game is null || updatingCollection) return;
@@ -94,12 +123,24 @@ public partial class GameProfile
         {
             if (args.File.Size > BoardgamePhotoService.MaxUploadBytes)
                 throw new ArgumentException("Kies een afbeelding van maximaal 25 MB.");
-            var resized = await args.File.RequestImageFileAsync("image/jpeg", 900, 900);
+            var outputType = args.File.ContentType is "image/png" or "image/webp"
+                ? "image/png" : "image/jpeg";
+            IBrowserFile? resized = null;
+            foreach (var side in new[] { 900, 750, 600, 450 })
+            {
+                var candidate = await args.File.RequestImageFileAsync(outputType, side, side);
+                if (candidate.Size > BoardgamePhotoService.MaxStoredBytes) continue;
+                resized = candidate;
+                break;
+            }
+            if (resized is null)
+                throw new ArgumentException("De verwerkte afbeelding is te groot. Kies een kleinere foto.");
             await using var stream = resized.OpenReadStream(BoardgamePhotoService.MaxStoredBytes);
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
             await Photos.SetAsync(Id, buffer.ToArray());
             photoUrl = await Photos.GetAsync(Id);
+            backgroundPreviewUrl = null;
             photoMessage = "Foto opgeslagen.";
             photoError = false;
         }
@@ -125,6 +166,8 @@ public partial class GameProfile
         {
             await Photos.RemoveAsync(Id);
             photoUrl = null;
+            confirmPhotoDelete = false;
+            backgroundPreviewUrl = null;
             photoMessage = "Foto verwijderd.";
             photoError = false;
         }
@@ -137,5 +180,62 @@ public partial class GameProfile
         finally { photoBusy = false; }
     }
 
+    private async Task PreviewBackgroundRemoval()
+    {
+        if (photoBusy || photoUrl is null) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            var result = await Js.InvokeAsync<BackgroundRemovalResult>("meeplePhotoBackground.remove", photoUrl);
+            backgroundPreviewUrl = result.Status == "ok" ? result.DataUrl : null;
+            photoMessage = result.Status switch
+            {
+                "ok" => null,
+                "no-background" => "Geen egale achtergrond gevonden bij deze foto.",
+                "too-much" => "Er zou te veel van de afbeelding verdwijnen.",
+                "too-large" => "De transparante afbeelding is te groot. Kies een kleinere foto.",
+                _ => throw new InvalidOperationException("Onbekend resultaat van de achtergrondbewerking.")
+            };
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Achtergrondbewerking mislukt voor bordspel {BoardGameId}", Id);
+            photoMessage = "De achtergrond kon niet worden verwijderd.";
+            photoError = true;
+        }
+        finally { photoBusy = false; }
+    }
+
+    private void CloseBackgroundPreview() => backgroundPreviewUrl = null;
+
+    private async Task SaveBackgroundRemoval()
+    {
+        if (photoBusy || backgroundPreviewUrl is null) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            const string prefix = "data:image/png;base64,";
+            if (!backgroundPreviewUrl.StartsWith(prefix, StringComparison.Ordinal))
+                throw new ArgumentException("De bewerkte afbeelding is ongeldig.");
+            var bytes = Convert.FromBase64String(backgroundPreviewUrl[prefix.Length..]);
+            await Photos.SetWithoutBackgroundAsync(Id, bytes);
+            photoUrl = await Photos.GetAsync(Id);
+            backgroundPreviewUrl = null;
+            photoMessage = "Achtergrond verwijderd.";
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Bewerkt bordspelbeeld opslaan mislukt voor {BoardGameId}", Id);
+            photoMessage = ex is ArgumentException ? ex.Message : "De bewerkte afbeelding kon niet worden opgeslagen.";
+            photoError = true;
+        }
+        finally { photoBusy = false; }
+    }
+
+    private sealed record BackgroundRemovalResult(string Status, string? DataUrl);
     private sealed record HighScore(int SessionId, DateOnly PlayedAt, int PlayerId, string PlayerName, int Score);
 }

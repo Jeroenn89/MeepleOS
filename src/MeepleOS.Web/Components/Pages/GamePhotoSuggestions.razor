@@ -1,0 +1,186 @@
+@page "/games/photos"
+@implements IAsyncDisposable
+@inject BoardgamePhotoSearchService Search
+
+<PageTitle>Afbeeldingen zoeken · MeepleOS</PageTitle>
+<a class="profile-back" href="/games">← Bordspellen</a>
+<div class="photo-search-heading">
+    <div>
+        <h1>Afbeeldingen voor je spellen</h1>
+        <p>Zoek in één keer naar ontbrekende omslagen. Controleer de voorstellen voordat je ze toevoegt.</p>
+    </div>
+    <button type="button" class="button" @onclick="Queue" disabled="@(busy || !hasSearchKey)">Zoek ontbrekende afbeeldingen</button>
+</div>
+@if (!hasSearchKey)
+{
+    <p class="notice" role="status">Stel TAVILY_API_KEY in op de server om afbeeldingen te zoeken.</p>
+}
+@if (message is not null) { <p class="@(isError ? "error" : "notice")" role="status">@message</p> }
+@if (items.Count > 0)
+{
+    var withPhoto = items.Count(x => x.Status == "with-photo");
+    var missingPhoto = items.Count - withPhoto;
+    <div class="photo-search-summary" role="status">
+        <span>@items.Count spellen</span>
+        <span>@withPhoto met afbeelding</span>
+        <span>@missingPhoto zonder afbeelding</span>
+        <span>@items.Count(x => x.Status == "pending") in wachtrij</span>
+        <span>@items.Count(x => x.Status == "suggested") te beoordelen</span>
+        <span>@items.Count(x => x.Status is "no-match" or "error") zonder voorstel</span>
+        @if (items.Any(x => x.Status == "dismissed")) { <span>@items.Count(x => x.Status == "dismissed") overgeslagen</span> }
+        @if (items.Any(x => x.Status == "not-queued")) { <span>@items.Count(x => x.Status == "not-queued") nog niet gezocht</span> }
+    </div>
+    @if (missingPhoto > 0)
+    {
+        <details class="photo-search-unmatched">
+            <summary>Welke @missingPhoto spellen missen een afbeelding?</summary>
+            <ul>
+                @foreach (var item in items.Where(x => x.Status != "with-photo"))
+                {
+                    <li><a href="/games/@item.BoardGameId">@item.Name</a> — @(item.Status switch
+                        {
+                            "pending" => "In wachtrij",
+                            "suggested" => "Voorstel beschikbaar",
+                            "no-match" or "error" => "Geen voorstel",
+                            "dismissed" => "Overgeslagen",
+                            _ => "Nog niet gezocht"
+                        })</li>
+                }
+            </ul>
+        </details>
+    }
+    @if (items.Any(x => x.Status == "pending"))
+    {
+        <p class="intro">De taak loopt op de achtergrond. Je kunt deze pagina sluiten; het zoeken gaat verder zolang MeepleOS draait. Als Tavily een limiet meldt, pauzeert de taak tijdelijk.</p>
+    }
+    <div class="photo-suggestion-list">
+        @foreach (var item in items.Where(x => x.Status == "suggested"))
+        {
+            <section class="card photo-suggestion" @key="item.BoardGameId">
+                <div class="photo-suggestion-title">
+                    <h2>@item.Name</h2>
+                    <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Dismiss(item.BoardGameId)">Overslaan</button>
+                </div>
+                <div class="photo-suggestion-options">
+                    @foreach (var candidate in item.Candidates)
+                    {
+                        <div class="photo-suggestion-option">
+                            <div class="photo-suggestion-preview"><img src="/games/photos/preview/@candidate.Id" alt="Mogelijke omslag voor @item.Name" loading="lazy" /></div>
+                            <a href="@candidate.SourceUrl" target="_blank" rel="noopener noreferrer">Bekijk bron</a>
+                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Apply(item.BoardGameId, candidate.Id)">Gebruik deze</button>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+    @if (items.Any(x => x.Status is "no-match" or "error" or "dismissed"))
+    {
+        <details class="photo-search-unmatched">
+            <summary>Spellen zonder voorstel of overgeslagen (@items.Count(x => x.Status is "no-match" or "error" or "dismissed"))</summary>
+            <ul>
+                @foreach (var item in items.Where(x => x.Status is "no-match" or "error" or "dismissed"))
+                {
+                    <li><a href="/games/@item.BoardGameId">@item.Name</a> — @(item.Error ?? "Geen passende afbeelding gevonden")</li>
+                }
+            </ul>
+            <button type="button" class="game-photo-action" disabled="@(busy || !hasSearchKey)" @onclick="RetryUnmatched">Opnieuw zoeken</button>
+        </details>
+    }
+}
+
+@code {
+    private List<PhotoSearchItem> items = [];
+    private bool busy;
+    private bool hasSearchKey;
+    private bool isError;
+    private string? message;
+    private readonly CancellationTokenSource refreshCancellation = new();
+    private Task? refreshTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        hasSearchKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TAVILY_API_KEY"));
+        items = await Search.GetItemsAsync();
+        refreshTask = RefreshLoop();
+    }
+
+    private async Task RefreshLoop()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(8));
+            while (await timer.WaitForNextTickAsync(refreshCancellation.Token))
+            {
+                try
+                {
+                    var updated = await Search.GetItemsAsync();
+                    await InvokeAsync(() => { items = updated; StateHasChanged(); });
+                }
+                catch (Exception) when (!refreshCancellation.IsCancellationRequested) { }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task Queue()
+    {
+        if (busy || !hasSearchKey) return;
+        busy = true;
+        try
+        {
+            var count = await Search.QueueMissingAsync();
+            items = await Search.GetItemsAsync();
+            message = count == 0 ? "Geen nieuwe spellen aan de wachtrij toegevoegd. Eerder mislukte of overgeslagen spellen kun je apart opnieuw zoeken."
+                : $"{count} spellen toegevoegd aan de zoektaak.";
+            isError = false;
+        }
+        catch (Exception) { message = "De zoektaak kon niet worden gestart."; isError = true; }
+        finally { busy = false; }
+    }
+
+    private async Task Apply(int boardGameId, long candidateId)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Search.ApplyAsync(boardGameId, candidateId);
+            items = await Search.GetItemsAsync();
+            message = "Afbeelding toegevoegd.";
+            isError = false;
+        }
+        catch (Exception ex) { message = ex is ArgumentException or InvalidOperationException ? ex.Message : "De afbeelding kon niet worden opgehaald. Kies een andere."; isError = true; }
+        finally { busy = false; }
+    }
+
+    private async Task Dismiss(int boardGameId)
+    {
+        if (busy) return;
+        busy = true;
+        try { await Search.DismissAsync(boardGameId); items = await Search.GetItemsAsync(); }
+        finally { busy = false; }
+    }
+
+    private async Task RetryUnmatched()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var count = await Search.RetryUnmatchedAsync();
+            items = await Search.GetItemsAsync();
+            message = $"{count} spellen opnieuw in de wachtrij gezet.";
+            isError = false;
+        }
+        catch (Exception) { message = "Opnieuw zoeken is niet gelukt."; isError = true; }
+        finally { busy = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await refreshCancellation.CancelAsync();
+        if (refreshTask is not null) await refreshTask;
+        refreshCancellation.Dispose();
+    }
+}

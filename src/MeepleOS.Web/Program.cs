@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Components.Authorization;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
@@ -61,6 +62,8 @@ builder.Services.AddScoped<GameExpansionService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<PlayerPhotoService>();
 builder.Services.AddScoped<BoardgamePhotoService>();
+builder.Services.AddScoped<BoardgamePhotoSearchService>();
+builder.Services.AddHostedService<BoardgamePhotoSearchWorker>();
 builder.Services.AddScoped<GameSessionService>();
 builder.Services.AddScoped<StatisticsService>();
 builder.Services.AddScoped<ChatService>();
@@ -92,6 +95,33 @@ if (exposed && !urls.All(url => url.StartsWith("https://", StringComparison.Ordi
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
+app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext context,
+    IDbContextFactory<MeepleDbContext> factory) =>
+{
+    var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (accountId is null) return Results.NotFound();
+    await using var db = await factory.CreateDbContextAsync();
+    var photo = await db.AccountBoardgames.AsNoTracking()
+        .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
+        .Select(x => new { x.Photo, x.PhotoContentType }).SingleOrDefaultAsync();
+    if (photo?.Photo is not { Length: > 0 } bytes || photo.PhotoContentType is null)
+        return Results.NotFound();
+    context.Response.Headers.CacheControl = "private, no-store";
+    return Results.File(bytes, photo.PhotoContentType);
+}).RequireAuthorization();
+app.MapGet("/games/photos/preview/{candidateId:long}", async (long candidateId, HttpContext context,
+    IDbContextFactory<MeepleDbContext> factory) =>
+{
+    var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (accountId is null) return Results.NotFound();
+    await using var db = await factory.CreateDbContextAsync();
+    var image = await db.BoardgamePhotoCandidates.AsNoTracking()
+        .Where(x => x.Id == candidateId && x.AccountId == accountId)
+        .Select(x => new { x.Image, x.ContentType }).SingleOrDefaultAsync();
+    if (image is null) return Results.NotFound();
+    context.Response.Headers.CacheControl = "private, no-store";
+    return Results.File(image.Image, image.ContentType);
+}).RequireAuthorization();
 app.MapGet("/login", (HttpContext context, IAntiforgery antiforgery) =>
 {
     var token = antiforgery.GetAndStoreTokens(context).RequestToken;
