@@ -9,7 +9,9 @@ internal static class BoardgameCoverCandidateFilter
     [
         "gameplay", "playthrough", "playing", "unboxing", "unpacked", "components",
         "contents", "setup", "tabletop", "table", "tafel", "speelbord",
-        "spelmateriaal", "uitgepakt", "thumbnail"
+        "spelmateriaal", "uitgepakt", "thumbnail", "openbox", "open-box",
+        "opendoos", "insidebox", "allcards", "cardslaidout", "spreadout",
+        "review", "collage", "infographic", "article", "blogpost"
     ];
     private static readonly string[] BoxClues =
         ["box", "cover", "doos", "verpakking", "packaging", "schachtel", "boite"];

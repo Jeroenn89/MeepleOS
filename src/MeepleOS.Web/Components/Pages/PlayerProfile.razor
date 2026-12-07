@@ -17,16 +17,16 @@ else
     <a class="profile-back" href="/players">← Alle spelers</a>
     <header class="profile-hero">
         <div class="profile-hero-main">
-            <span class="profile-avatar" aria-hidden="true">
-                @if (photoUrl is not null)
-                {
+            @if (photoUrl is not null)
+            {
+                <PhotoLightbox Source="@photoUrl" Title="@($"Foto van {player.Name}")" ButtonClass="profile-avatar">
                     <img src="@photoUrl" alt="" />
-                }
-                else
-                {
-                    @player.Name[..1].ToUpperInvariant()
-                }
-            </span>
+                </PhotoLightbox>
+            }
+            else
+            {
+                <span class="profile-avatar" aria-hidden="true">@player.Name[..1].ToUpperInvariant()</span>
+            }
             <div>
                 <span class="profile-eyebrow">Spelerprofiel</span>
                 <h1>@player.Name</h1>

@@ -2,6 +2,7 @@
 @inject GameSessionService Sessions
 @inject GameExpansionService Expansions
 @inject PlayerService Players
+@inject BoardgamePhotoService Photos
 <PageTitle>@(session?.BoardGameName ?? "Potje") · MeepleOS</PageTitle>
 @if (session is null)
 {
@@ -19,6 +20,12 @@ else
                 <strong>@session.PlayedAt.ToString("dd")</strong>
                 <span>@session.PlayedAt.ToString("MM-yyyy")</span>
             </time>
+            @if (photoUrl is not null)
+            {
+                <PhotoLightbox Source="@photoUrl" Title="@($"Omslag van {session.BoardGameName}")" ButtonClass="session-detail-cover">
+                    <img src="@photoUrl" alt="" />
+                </PhotoLightbox>
+            }
             <div>
                 <span class="profile-eyebrow">Gespeeld potje</span>
                 <h1><a href="/games/@session.BoardGameId">@session.BoardGameName</a></h1>

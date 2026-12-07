@@ -20,6 +20,13 @@ try
     Check(BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
         "https://example.com/images/codenames.jpg", "Codenames board game"),
         "spelafbeelding zonder expliciet woord box blijft beoordeelbaar");
+    Check(!BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
+            "https://example.com/images/codenames-open-box.jpg", "Codenames box with all cards laid out")
+        && !BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
+            "https://example.com/images/codenames-cover.jpg", "Codenames review article with text beside image")
+        && BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
+            "https://example.com/images/codenames-box-front.jpg", "Codenames box front on a white background"),
+        "open dozen en redactionele afbeeldingen vallen af, vrijstaande voorkanten blijven over");
     var linkedImages = await new BoardgamePhotoSearchWorker(null!,
         new TestHttpClientFactory(new HttpClient(new TestPhotoSearchHandler("""
             {"results":[{"title":"Codenames board game","url":"https://example.com/games/codenames",

@@ -37,6 +37,10 @@ window.meepleCollectionCovers = (() => {
     }
 
     function normalize(img) {
+        if (img.matches('.game-card-cover img, .game-profile-cover img') && img.naturalWidth && img.naturalHeight) {
+            img.closest('.game-card-cover, .game-profile-cover').classList.toggle('is-very-tall',
+                img.naturalHeight / img.naturalWidth > 2.25);
+        }
         if (img.dataset.coverNormalized === '1' || !img.complete || !img.naturalWidth) return;
         img.dataset.coverNormalized = '1';
         const originalSrc = img.getAttribute('src');

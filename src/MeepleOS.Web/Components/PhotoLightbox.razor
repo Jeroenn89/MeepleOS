@@ -1,0 +1,75 @@
+@using Microsoft.AspNetCore.Components
+
+<button type="button" class="@ButtonClass photo-zoom-trigger" aria-label="@($"Bekijk {Title} volledig")"
+        @onclick="Open" @ref="triggerButton">
+    @ChildContent
+</button>
+
+@if (isOpen)
+{
+    <div class="photo-lightbox-backdrop" @onclick="CloseAsync" @onkeydown="HandleKeyDown" @ref="backdrop">
+        <section class="photo-lightbox" role="dialog" aria-modal="true" aria-label="@Title" @onclick:stopPropagation="true">
+            <button type="button" class="photo-lightbox-close" aria-label="Sluiten" @onclick="CloseAsync" @ref="closeButton">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <path d="M5 5 19 19M19 5 5 19" />
+                </svg>
+            </button>
+            <img src="@Source" alt="@Title" @ref="fullImage" />
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Source { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string ButtonClass { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool isOpen;
+    private bool isClosing;
+    private bool focusClose;
+    private bool focusTrigger;
+    private Task? openingAnimation;
+    private ElementReference triggerButton;
+    private ElementReference closeButton;
+    private ElementReference backdrop;
+    private ElementReference fullImage;
+    [Inject] private IJSRuntime JS { get; set; } = null!;
+
+    private void Open()
+    {
+        if (isOpen) return;
+        isOpen = true;
+        focusClose = true;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (isClosing) return;
+        isClosing = true;
+        if (openingAnimation is not null) await openingAnimation;
+        await JS.InvokeVoidAsync("meeplePhotoLightbox.close", triggerButton, backdrop, fullImage);
+        isOpen = false;
+        isClosing = false;
+        openingAnimation = null;
+        focusTrigger = true;
+    }
+
+    private Task HandleKeyDown(KeyboardEventArgs args) => args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusClose)
+        {
+            focusClose = false;
+            openingAnimation = JS.InvokeVoidAsync("meeplePhotoLightbox.open", triggerButton, backdrop, fullImage).AsTask();
+            await openingAnimation;
+            await closeButton.FocusAsync();
+        }
+        else if (focusTrigger)
+        {
+            focusTrigger = false;
+            await triggerButton.FocusAsync();
+        }
+    }
+}

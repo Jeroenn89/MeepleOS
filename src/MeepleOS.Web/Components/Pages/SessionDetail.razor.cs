@@ -14,6 +14,7 @@ public partial class SessionDetail
         set;
     }
     GameSessionResult? session;
+    private string? photoUrl;
     private bool editingNotes;
     private bool savingNotes;
     private string noteDraft = "";
@@ -33,6 +34,7 @@ public partial class SessionDetail
     protected override async Task OnParametersSetAsync()
     {
         session = (await Sessions.GetAllAsync()).FirstOrDefault(x => x.Id == Id);
+        photoUrl = session is null ? null : await Photos.GetAsync(session.BoardGameId);
         editingNotes = false;
         noteDraft = session?.Notes ?? "";
         noteError = null;

@@ -91,6 +91,7 @@ public sealed class BoardgamePhotoSearchWorker(
     {
         var plain = new List<(PhotoCandidate Candidate, byte[] Bytes)>();
         var other = new List<(PhotoCandidate Candidate, byte[] Bytes)>();
+        var fallback = new List<(PhotoCandidate Candidate, byte[] Bytes)>();
         var downloadFailures = 0;
         var gameName = await db.Boardgames.Where(x => x.Id == row.BoardGameId)
             .Select(x => x.Name).SingleAsync(ct);
@@ -103,7 +104,9 @@ public sealed class BoardgamePhotoSearchWorker(
                 var bytes = await PhotoCandidateDownloader.DownloadAsync(candidate.ImageUrl, ct);
                 if (BoardgameCoverCandidateFilter.HasPlainBackground(bytes))
                     plain.Add((candidate, bytes));
-                else other.Add((candidate, bytes));
+                else if (BoardgameCoverCandidateFilter.HasBoxClue(candidate.ImageUrl, candidate.Description))
+                    other.Add((candidate, bytes));
+                else fallback.Add((candidate, bytes));
                 if (plain.Count == 3) break;
             }
             catch (Exception ex) when (ex is HttpRequestException or ArgumentException or TaskCanceledException)
@@ -113,7 +116,11 @@ public sealed class BoardgamePhotoSearchWorker(
                     row.BoardGameId, ex.Message);
             }
         }
-        var selected = plain.Concat(other).Take(3).ToList();
+        // A non-plain image is only a last resort. Do not pad a good suggestion
+        // with tabletop or editorial images merely to reach three options.
+        var selected = plain.Count > 0 ? plain.Take(3).ToList()
+            : other.Count > 0 ? other.Take(2).ToList()
+            : fallback.Take(1).ToList();
         foreach (var (candidate, bytes) in selected)
             db.BoardgamePhotoCandidates.Add(new()
             {
@@ -160,7 +167,7 @@ public sealed class BoardgamePhotoSearchWorker(
         {
             Content = JsonContent.Create(new
             {
-                query = $"{gameName} bordspel boardgame doos box cover",
+                query = $"{gameName} board game box front cover isolated white background",
                 search_depth = "basic",
                 max_results = 10,
                 include_images = true,
@@ -190,9 +197,9 @@ public sealed class BoardgamePhotoSearchWorker(
                     AddImages(images, source.GetString()!, gameName, candidates);
             }
         }
-        // Top-level images lack a source page. Use them only when their own metadata
-        // identifies the game and a box; the image URL itself is then the source link.
-        if (candidates.Count == 0 && json.RootElement.TryGetProperty("images", out var topLevelImages)
+        // Top-level images can add alternatives when page-linked images are poor.
+        // Without a source page, their own metadata must identify the game and box.
+        if (json.RootElement.TryGetProperty("images", out var topLevelImages)
             && topLevelImages.ValueKind == JsonValueKind.Array)
             AddImages(topLevelImages, null, gameName, candidates);
         return candidates.DistinctBy(x => x.ImageUrl).Take(30).ToList();
