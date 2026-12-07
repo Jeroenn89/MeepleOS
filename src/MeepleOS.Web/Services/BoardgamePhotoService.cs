@@ -68,6 +68,7 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
 
         accountGame.Photo = bytes;
         accountGame.PhotoContentType = contentType;
+        accountGame.PhotoVersion = Guid.NewGuid().ToString("N");
         var search = await db.BoardgamePhotoSearches.SingleOrDefaultAsync(x =>
             x.AccountId == accountId && x.BoardGameId == boardGameId);
         if (search is not null)
@@ -93,6 +94,7 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
             ?? throw new InvalidOperationException("Dit spel heeft geen afbeelding om te bewerken.");
         row.Photo = pngBytes;
         row.PhotoContentType = "image/png";
+        row.PhotoVersion = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
     }
 
@@ -116,6 +118,7 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
             throw new InvalidOperationException("Dit spel heeft inmiddels een afbeelding.");
         row.Photo = bytes;
         row.PhotoContentType = DetectContentType(bytes);
+        row.PhotoVersion = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
     }
 
@@ -128,6 +131,7 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
             ?? throw new InvalidOperationException("Bordspel niet gevonden in jouw account.");
         accountGame.Photo = null;
         accountGame.PhotoContentType = null;
+        accountGame.PhotoVersion = null;
         var search = await db.BoardgamePhotoSearches.SingleOrDefaultAsync(x =>
             x.AccountId == accountId && x.BoardGameId == boardGameId);
         if (search is not null)

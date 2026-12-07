@@ -9,4 +9,5 @@ public sealed class AccountBoardgame
     public bool IsOwned { get; set; } = true;
     public byte[]? Photo { get; set; }
     public string? PhotoContentType { get; set; }
+    public string? PhotoVersion { get; set; }
 }

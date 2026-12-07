@@ -101,13 +101,29 @@ app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext
     var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
     if (accountId is null) return Results.NotFound();
     await using var db = await factory.CreateDbContextAsync();
+    var metadata = await db.AccountBoardgames.AsNoTracking()
+        .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
+        .Select(x => new { HasPhoto = x.Photo != null, x.PhotoContentType, x.PhotoVersion })
+        .SingleOrDefaultAsync();
+    if (metadata is null || !metadata.HasPhoto || metadata.PhotoContentType is null)
+        return Results.NotFound();
+    context.Response.Headers.CacheControl = "private, no-cache";
+    if (metadata.PhotoVersion is not null)
+    {
+        var etag = $"\"{metadata.PhotoVersion}\"";
+        context.Response.Headers.ETag = etag;
+        if (context.Request.Headers.IfNoneMatch.ToString().Split(',')
+            .Any(value => string.Equals(value.Trim(), etag, StringComparison.Ordinal)))
+            return Results.StatusCode(StatusCodes.Status304NotModified);
+    }
     var photo = await db.AccountBoardgames.AsNoTracking()
         .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
-        .Select(x => new { x.Photo, x.PhotoContentType }).SingleOrDefaultAsync();
+        .Select(x => new { x.Photo, x.PhotoContentType, x.PhotoVersion }).SingleOrDefaultAsync();
     if (photo?.Photo is not { Length: > 0 } bytes || photo.PhotoContentType is null)
         return Results.NotFound();
-    context.Response.Headers.CacheControl = "private, no-store";
-    return Results.File(bytes, photo.PhotoContentType);
+    if (photo.PhotoVersion is not null)
+        context.Response.Headers.ETag = $"\"{photo.PhotoVersion}\"";
+    return Results.File(photo.Photo, photo.PhotoContentType);
 }).RequireAuthorization();
 app.MapGet("/games/photos/preview/{candidateId:long}", async (long candidateId, HttpContext context,
     IDbContextFactory<MeepleDbContext> factory) =>

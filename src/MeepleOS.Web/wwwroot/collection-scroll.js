@@ -13,7 +13,7 @@ window.meepleCollectionScroll = (() => {
             if (!entries.some(entry => entry.isIntersecting)) return;
             disconnect();
             dotNetReference.invokeMethodAsync("LoadMore").catch(() => {});
-        }, { rootMargin: "500px 0px" });
+        }, { rootMargin: "1200px 0px" });
         observer.observe(element);
     }
 

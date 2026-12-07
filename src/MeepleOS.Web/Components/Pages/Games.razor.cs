@@ -7,6 +7,7 @@ namespace MeepleOS.Web.Components.Pages;
 public partial class Games : IAsyncDisposable
 {
     private const int PageSize = 24;
+    private const int NextPageSize = 12;
     private List<BoardgameResult>? games;
     private HashSet<int> photoIds = [];
     private int visibleCount = PageSize;
@@ -68,7 +69,7 @@ public partial class Games : IAsyncDisposable
     public Task LoadMore() => InvokeAsync(() =>
     {
         if (games is null || games.Count(MatchesFilters) <= visibleCount) return;
-        visibleCount += PageSize;
+        visibleCount += NextPageSize;
         StateHasChanged();
     });
 
