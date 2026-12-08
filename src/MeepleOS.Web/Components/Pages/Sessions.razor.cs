@@ -1,10 +1,11 @@
 using MeepleOS.BusinessLayer.Services;
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace MeepleOS.Web.Components.Pages;
 
-public partial class Sessions
+public partial class Sessions : IAsyncDisposable
 {
     private const int PageSize = 30;
     private const int NextPageSize = 20;
@@ -15,6 +16,8 @@ public partial class Sessions
     public int? SelectedWithPlayerId { get; set; }
 
     private List<GameSessionResult>? history;
+    private ElementReference backToTopButton;
+    [Inject] private IJSRuntime Js { get; set; } = null!;
     private int visibleCount = PageSize;
     private List<PlayedGame> games = [];
     private List<PlayerResult> players = [];
@@ -86,6 +89,19 @@ public partial class Sessions
         players = await PlayerService.GetAllAsync();
         if (playerId != 0 && players.All(player => player.Id != playerId)) playerId = 0;
         if (withPlayerId != 0 && players.All(player => player.Id != withPlayerId)) withPlayerId = 0;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Js.InvokeVoidAsync("meepleBackToTop.setup", backToTopButton);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await Js.InvokeVoidAsync("meepleBackToTop.disconnect", backToTopButton); }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
     }
 
     private bool MatchesFilters(GameSessionResult session) =>

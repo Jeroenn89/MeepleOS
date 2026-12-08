@@ -12,6 +12,7 @@ public partial class Games : IAsyncDisposable
     private HashSet<int> photoIds = [];
     private int visibleCount = PageSize;
     private ElementReference loadSentinel;
+    private ElementReference backToTopButton;
     private DotNetObjectReference<Games>? scrollReference;
     [Inject] private IJSRuntime Js { get; set; } = null!;
     private Dictionary<int, int> playCounts = [];
@@ -82,6 +83,7 @@ public partial class Games : IAsyncDisposable
             ShowPlayedNotOwned = showPlayedNotOwned, OnlyPlayed = onlyPlayed,
             ViewMode = viewMode, VisibleCount = visibleCount
         });
+        await Js.InvokeVoidAsync("meepleBackToTop.setup", backToTopButton);
         scrollReference ??= DotNetObjectReference.Create(this);
         if (games.Count(MatchesFilters) > visibleCount)
             await Js.InvokeVoidAsync("meepleCollectionScroll.observe", loadSentinel, scrollReference);
@@ -104,7 +106,11 @@ public partial class Games : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        try { await Js.InvokeVoidAsync("meepleCollectionScroll.disconnect"); }
+        try
+        {
+            await Js.InvokeVoidAsync("meepleCollectionScroll.disconnect");
+            await Js.InvokeVoidAsync("meepleBackToTop.disconnect", backToTopButton);
+        }
         catch (JSDisconnectedException) { }
         catch (InvalidOperationException) { }
         scrollReference?.Dispose();
