@@ -34,16 +34,20 @@ public partial class GameProfile
 
     protected override async Task OnParametersSetAsync()
     {
-        game = (await Games.GetAllAsync()).FirstOrDefault(game => game.Id == Id);
+        game = await Games.GetByIdAsync(Id);
         if (game is null)
             return;
 
-        photoUrl = await Photos.GetAsync(Id);
+        var photoTask = Photos.HasAsync(Id);
+        var historyTask = Sessions.GetAllAsync(boardGameId: Id);
+        var expansionsTask = Expansions.GetAllAsync(Id);
+        await Task.WhenAll(photoTask, historyTask, expansionsTask);
+        photoUrl = photoTask.Result ? $"/games/cover/{Id}" : null;
         confirmPhotoDelete = false;
         backgroundPreviewUrl = null;
         photoMessage = null;
 
-        history = (await Sessions.GetAllAsync(boardGameId: Id))
+        history = historyTask.Result
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
         var scoredPlays = history
             .SelectMany(session => session.Players
@@ -55,9 +59,12 @@ public partial class GameProfile
             .ThenBy(result => result.PlayedAt)
             .ThenBy(result => result.SessionId)
             .FirstOrDefault();
-        expansions = await Expansions.GetAllAsync(Id);
-        percentages = (await Stats.GetPlayerStatisticsAsync(boardGameId: Id))
-            .Where(player => player.Plays > 0)
+        expansions = expansionsTask.Result;
+        percentages = history.SelectMany(session => session.Players)
+            .GroupBy(player => player.PlayerId)
+            .Select(group => new PlayerStatistics(group.Key, group.First().PlayerName,
+                group.Count(), group.Count(player => player.IsWinner),
+                100d * group.Count(player => player.IsWinner) / group.Count()))
             .OrderByDescending(player => player.Wins)
             .ToList();
 
@@ -139,7 +146,7 @@ public partial class GameProfile
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
             await Photos.SetAsync(Id, buffer.ToArray());
-            photoUrl = await Photos.GetAsync(Id);
+            photoUrl = $"/games/cover/{Id}?v={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
             backgroundPreviewUrl = null;
             photoMessage = "Foto opgeslagen.";
             photoError = false;
@@ -222,7 +229,7 @@ public partial class GameProfile
                 throw new ArgumentException("De bewerkte afbeelding is ongeldig.");
             var bytes = Convert.FromBase64String(backgroundPreviewUrl[prefix.Length..]);
             await Photos.SetWithoutBackgroundAsync(Id, bytes);
-            photoUrl = await Photos.GetAsync(Id);
+            photoUrl = $"/games/cover/{Id}?v={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
             backgroundPreviewUrl = null;
             photoMessage = "Achtergrond verwijderd.";
             photoError = false;

@@ -58,7 +58,7 @@
     {
         if (firstRender)
             await JS.InvokeVoidAsync("meepleHeaderScroll.start");
-        await JS.InvokeVoidAsync("meepleTheme.sync");
+        await JS.InvokeVoidAsync("meepleTheme.apply");
     }
 
     private async Task ToggleTheme(MouseEventArgs e) => await JS.InvokeVoidAsync("meepleTheme.toggle", e.ClientX, e.ClientY);

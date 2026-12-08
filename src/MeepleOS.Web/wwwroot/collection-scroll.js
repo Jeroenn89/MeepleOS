@@ -1,5 +1,35 @@
 window.meepleCollectionScroll = (() => {
     let observer;
+    const stateKey = "meepleos-games-state";
+
+    function load() {
+        try { return JSON.parse(sessionStorage.getItem(stateKey)); }
+        catch { return null; }
+    }
+
+    function save(state) {
+        try {
+            state.scrollY = load()?.scrollY ?? 0;
+            sessionStorage.setItem(stateKey, JSON.stringify(state));
+        } catch { /* Collection still works when storage is unavailable. */ }
+    }
+
+    function saveScroll() {
+        if (location.pathname !== "/games") return;
+        const state = load();
+        if (!state) return;
+        state.scrollY = window.scrollY;
+        try { sessionStorage.setItem(stateKey, JSON.stringify(state)); } catch { }
+    }
+
+    document.addEventListener("click", event => {
+        if (event.target?.closest?.("a[href]")) saveScroll();
+    }, true);
+    window.addEventListener("pagehide", saveScroll);
+
+    function restoreScroll(y) {
+        requestAnimationFrame(() => window.scrollTo(0, y));
+    }
 
     function disconnect() {
         observer?.disconnect();
@@ -17,5 +47,5 @@ window.meepleCollectionScroll = (() => {
         observer.observe(element);
     }
 
-    return { observe, disconnect };
+    return { observe, disconnect, load, save, restoreScroll };
 })();

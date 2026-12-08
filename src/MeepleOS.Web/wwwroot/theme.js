@@ -72,6 +72,7 @@ window.meepleTheme = (() => {
         theme = hasExplicitChoice ? event.newValue : "light";
         apply();
     });
+    window.addEventListener("pageshow", apply);
     apply();
-    return { sync, toggle };
+    return { apply, toggle };
 })();

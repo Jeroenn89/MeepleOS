@@ -27,6 +27,8 @@ public partial class Games : IAsyncDisposable
     private bool showPlayedNotOwned = true;
     private bool onlyPlayed;
     private string viewMode = "grid";
+    private bool stateRestored;
+    private double restoredScrollY;
 
     private void ShowGrid() { viewMode = "grid"; ResetVisible(); }
     private void ShowNames() { viewMode = "names"; ResetVisible(); }
@@ -58,11 +60,40 @@ public partial class Games : IAsyncDisposable
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (games is null) return;
+        if (!stateRestored)
+        {
+            stateRestored = true;
+            var saved = await Js.InvokeAsync<CollectionState?>("meepleCollectionScroll.load");
+            if (saved is not null)
+            {
+                search = saved.Search;
+                players = saved.Players;
+                minutes = saved.Minutes;
+                showPlayedNotOwned = saved.ShowPlayedNotOwned;
+                onlyPlayed = saved.OnlyPlayed;
+                viewMode = saved.ViewMode == "names" ? "names" : "grid";
+                visibleCount = Math.Max(PageSize, saved.VisibleCount);
+                restoredScrollY = saved.ScrollY;
+                StateHasChanged();
+                return;
+            }
+        }
+        await Js.InvokeVoidAsync("meepleCollectionScroll.save", new CollectionState
+        {
+            Search = search, Players = players, Minutes = minutes,
+            ShowPlayedNotOwned = showPlayedNotOwned, OnlyPlayed = onlyPlayed,
+            ViewMode = viewMode, VisibleCount = visibleCount
+        });
         scrollReference ??= DotNetObjectReference.Create(this);
         if (games.Count(MatchesFilters) > visibleCount)
             await Js.InvokeVoidAsync("meepleCollectionScroll.observe", loadSentinel, scrollReference);
         else
             await Js.InvokeVoidAsync("meepleCollectionScroll.disconnect");
+        if (restoredScrollY > 0)
+        {
+            await Js.InvokeVoidAsync("meepleCollectionScroll.restoreScroll", restoredScrollY);
+            restoredScrollY = 0;
+        }
     }
 
     [JSInvokable]
@@ -89,4 +120,16 @@ public partial class Games : IAsyncDisposable
             game.MinPlayers <= players.Value &&
             (!game.MaxPlayers.HasValue || game.MaxPlayers >= players.Value))
         && (!minutes.HasValue || game.EstimatedMinutes <= minutes.Value);
+
+    public sealed class CollectionState
+    {
+        public string? Search { get; set; }
+        public int? Players { get; set; }
+        public int? Minutes { get; set; }
+        public bool ShowPlayedNotOwned { get; set; } = true;
+        public bool OnlyPlayed { get; set; }
+        public string ViewMode { get; set; } = "grid";
+        public int VisibleCount { get; set; } = PageSize;
+        public double ScrollY { get; set; }
+    }
 }

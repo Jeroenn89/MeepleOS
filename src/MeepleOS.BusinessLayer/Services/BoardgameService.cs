@@ -27,6 +27,8 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
 
     public Task<List<BoardgameResult>> GetAllAsync() => boardgames.GetAllAsync();
 
+    public Task<BoardgameResult?> GetByIdAsync(int id) => boardgames.GetByIdAsync(id);
+
     public Task<List<BoardgameResult>> GetCollectionAsync() => boardgames.GetCollectionAsync();
 
     public Task<BoardgameResult?> FindInCatalogAsync(string name)

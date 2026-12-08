@@ -42,6 +42,14 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
             ? ToDataUrl(bytes, contentType) : null;
     }
 
+    public async Task<bool> HasAsync(int boardGameId)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.AccountBoardgames.AsNoTracking().AnyAsync(x => x.AccountId == accountId
+            && x.BoardGameId == boardGameId && x.Photo != null && x.PhotoContentType != null);
+    }
+
     public async Task SetAsync(int boardGameId, byte[] bytes)
     {
         if (bytes.Length is 0 or > MaxStoredBytes)
