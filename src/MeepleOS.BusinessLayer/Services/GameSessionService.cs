@@ -13,6 +13,10 @@ public sealed record GameSessionResult(int Id, int BoardGameId, string BoardGame
     DateOnly PlayedAt, string? Notes, List<SessionPlayerResult> Players,
     List<GameExpansionResult> Expansions);
 
+public sealed record DashboardWinnerResult(int PlayerId, string PlayerName);
+public sealed record DashboardPlayResult(int BoardGameId, string BoardGameName,
+    DateOnly PlayedAt, List<DashboardWinnerResult> Winners);
+
 public enum ScoreWinRule { Highest, Lowest }
 
 public static class SessionWinnerResolver
@@ -31,6 +35,26 @@ public static class SessionWinnerResolver
 
 public sealed class GameSessionService(IGameSessionRepository sessions)
 {
+    public Task<GameSessionResult?> GetByIdAsync(int id)
+    {
+        if (id < 1)
+            return Task.FromResult<GameSessionResult?>(null);
+        return sessions.GetByIdAsync(id);
+    }
+
+    public Task<Dictionary<int, int>> GetPlayCountsByBoardgameAsync()
+        => sessions.GetPlayCountsByBoardgameAsync();
+
+    public Task<List<DashboardPlayResult>> GetDashboardPlaysAsync()
+        => sessions.GetDashboardPlaysAsync();
+
+    public Task<List<GameSessionResult>> GetRecentAsync(int count)
+    {
+        if (count is < 1 or > 50)
+            throw new ArgumentOutOfRangeException(nameof(count));
+        return sessions.GetRecentAsync(count);
+    }
+
     public async Task<GameSessionResult> UpdateNotesAsync(int id, string? notes)
     {
         if (id < 1)

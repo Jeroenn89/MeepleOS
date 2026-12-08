@@ -5,10 +5,35 @@ using MeepleOS.DataLayer.Data.Models;
 using MeepleOS.DataLayer.Repositories;
 using MeepleOS.Web.Services;
 using Microsoft.EntityFrameworkCore;
+using StbImageSharp;
 
 var path = Path.Combine(Path.GetTempPath(), $"meepleos-webflows-{Guid.NewGuid():N}.db");
 try
 {
+    var coverPixels = new byte[100 * 100 * 4];
+    for (var y = 35; y < 65; y++)
+    for (var x = 35; x < 65; x++)
+    {
+        var offset = (y * 100 + x) * 4;
+        coverPixels[offset] = 255;
+        coverPixels[offset + 3] = 255;
+    }
+    var transparentDisplaySource = CoverDisplayImage.EncodePng(coverPixels, 100, 100);
+    var croppedCover = CoverDisplayImage.CropTransparentMargins(transparentDisplaySource, "image/png");
+    Check(croppedCover is not null, "transparante omslagranden worden op de server uitgesneden");
+    using (var stream = new MemoryStream(croppedCover!))
+    {
+        var croppedInfo = ImageInfo.FromStream(stream);
+        Check(croppedInfo is { Width: 38, Height: 38 }, "serveruitsnede bewaart een kleine marge rond de doos");
+        stream.Position = 0;
+        var croppedPixels = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
+        Check(croppedPixels.Data[((19 * 38 + 19) * 4)] == 255
+            && croppedPixels.Data[((19 * 38 + 19) * 4) + 3] == 255,
+            "uitgesneden PNG bevat de oorspronkelijke doos");
+    }
+    for (var index = 3; index < coverPixels.Length; index += 4) coverPixels[index] = 255;
+    Check(CoverDisplayImage.CropTransparentMargins(CoverDisplayImage.EncodePng(coverPixels, 100, 100), "image/png") is null,
+        "gewone omslagen blijven intact");
     Check(BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
         "https://example.com/images/codenames-box-front.jpg", "Codenames board game box"),
         "doosfoto met passende spelnaam wordt herkend");
@@ -82,6 +107,13 @@ try
     var expansion = await expansions.AddAsync(game.Id, "Testuitbreiding");
     var date = new DateOnly(2026, 11, 11);
     var session = await sessions.RecordAsync(game.Id, date, [new(pallas.Id, 30, 2), new(jeroen.Id, 42, 1)], [jeroen.Id], "Test", [expansion.Id]);
+    Check((await sessions.GetPlayCountsByBoardgameAsync()).GetValueOrDefault(game.Id) == 1,
+        "spelbeurten per bordspel worden in de database geteld");
+    Check((await sessions.GetByIdAsync(session.Id))?.Players.Count == 2,
+        "een potje is rechtstreeks op ID beschikbaar");
+    Check((await sessions.GetDashboardPlaysAsync()).Single().Winners.Single().PlayerId == jeroen.Id
+        && (await sessions.GetRecentAsync(6)).Single().Id == session.Id,
+        "dashboard krijgt lichte speelgegevens en recente volledige potjes");
     Check(session.Players.Select(player => player.PlayerId).SequenceEqual([jeroen.Id, pallas.Id]),
         "positie 1 staat bovenaan, ook bij omgekeerde invoervolgorde");
     var originalPlayerIds = session.Players.Select(player => player.Id).ToArray();
@@ -159,9 +191,19 @@ try
     var firstPhoto = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 1 };
     var secondPhoto = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 2 };
     await myPhotos.SetAsync(pallas.Id, firstPhoto);
+    string firstPlayerPhotoVersion;
+    await using (var db = await factory.CreateDbContextAsync())
+        firstPlayerPhotoVersion = (await db.AccountPlayers.SingleAsync(x => x.AccountId == "test-account" && x.PlayerId == pallas.Id)).PhotoVersion!;
+    Check(!string.IsNullOrEmpty(firstPlayerPhotoVersion), "spelersfoto krijgt een cacheversie");
     Check(await roanPhotos.GetAsync(pallas.Id) is null, "foto in eigen account blijft afgeschermd");
+    Check((await myPhotos.GetAvailablePlayerIdsAsync()).SetEquals([pallas.Id])
+        && (await roanPhotos.GetAvailablePlayerIdsAsync()).Count == 0,
+        "spelersfoto-overzicht toont alleen eigen foto's");
     await roanPhotos.SetAsync(pallas.Id, secondPhoto);
     await myPhotos.SetAsync(pallas.Id, secondPhoto);
+    await using (var db = await factory.CreateDbContextAsync())
+        Check((await db.AccountPlayers.SingleAsync(x => x.AccountId == "test-account" && x.PlayerId == pallas.Id)).PhotoVersion != firstPlayerPhotoVersion,
+            "gewijzigde spelersfoto krijgt een nieuwe cacheversie");
     await myPhotos.SetAsync(pallas.Id, firstPhoto);
     Check((await myPhotos.GetAsync(pallas.Id)) == $"data:image/png;base64,{Convert.ToBase64String(firstPhoto)}"
         && (await roanPhotos.GetAsync(pallas.Id)) == $"data:image/png;base64,{Convert.ToBase64String(secondPhoto)}",
@@ -262,7 +304,8 @@ try
         await db.SaveChangesAsync();
     }
     var unrelatedPhotos = new PlayerPhotoService(factory, new TestAccountContext("unrelated-account"));
-    Check(await unrelatedPhotos.GetAsync(pallas.Id) is null && (await unrelatedPhotos.GetAllAsync()).Count == 0,
+    Check(await unrelatedPhotos.GetAsync(pallas.Id) is null && (await unrelatedPhotos.GetAllAsync()).Count == 0
+        && (await unrelatedPhotos.GetAvailablePlayerIdsAsync()).Count == 0,
         "ander account ziet geen spelersfoto's");
     var photoAccessDenied = false;
     try { await unrelatedPhotos.SetAsync(pallas.Id, firstPhoto); }

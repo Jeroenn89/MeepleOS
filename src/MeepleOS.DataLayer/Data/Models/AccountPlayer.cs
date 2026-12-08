@@ -8,4 +8,5 @@ public sealed class AccountPlayer
     public Player Player { get; set; } = null!;
     public byte[]? Photo { get; set; }
     public string? PhotoContentType { get; set; }
+    public string? PhotoVersion { get; set; }
 }

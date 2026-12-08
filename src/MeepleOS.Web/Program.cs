@@ -62,6 +62,7 @@ builder.Services.AddScoped<GameExpansionService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<PlayerPhotoService>();
 builder.Services.AddScoped<BoardgamePhotoService>();
+builder.Services.AddSingleton<CoverDisplayImage>();
 builder.Services.AddScoped<BoardgamePhotoSearchService>();
 builder.Services.AddHostedService<BoardgamePhotoSearchWorker>();
 builder.Services.AddScoped<GameSessionService>();
@@ -96,7 +97,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext context,
-    IDbContextFactory<MeepleDbContext> factory) =>
+    IDbContextFactory<MeepleDbContext> factory, CoverDisplayImage displayImages, bool display = false) =>
 {
     var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
     if (accountId is null) return Results.NotFound();
@@ -116,6 +117,9 @@ app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext
             .Any(value => string.Equals(value.Trim(), etag, StringComparison.Ordinal)))
             return Results.StatusCode(StatusCodes.Status304NotModified);
     }
+    var cacheKey = $"{accountId}:{boardGameId}:{metadata.PhotoVersion ?? "legacy"}";
+    if (display && displayImages.GetCached(cacheKey) is { } cached)
+        return Results.File(cached, "image/png");
     var photo = await db.AccountBoardgames.AsNoTracking()
         .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
         .Select(x => new { x.Photo, x.PhotoContentType, x.PhotoVersion }).SingleOrDefaultAsync();
@@ -123,7 +127,39 @@ app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext
         return Results.NotFound();
     if (photo.PhotoVersion is not null)
         context.Response.Headers.ETag = $"\"{photo.PhotoVersion}\"";
+    if (display && displayImages.GetOrCreate(cacheKey, bytes, photo.PhotoContentType) is { } cropped)
+        return Results.File(cropped, "image/png");
     return Results.File(photo.Photo, photo.PhotoContentType);
+}).RequireAuthorization();
+app.MapGet("/players/photo/{playerId:int}", async (int playerId, HttpContext context,
+    IDbContextFactory<MeepleDbContext> factory) =>
+{
+    var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (accountId is null) return Results.NotFound();
+    await using var db = await factory.CreateDbContextAsync();
+    var metadata = await db.AccountPlayers.AsNoTracking()
+        .Where(x => x.AccountId == accountId && x.PlayerId == playerId)
+        .Select(x => new { HasPhoto = x.Photo != null, x.PhotoContentType, x.PhotoVersion })
+        .SingleOrDefaultAsync();
+    if (metadata is null || !metadata.HasPhoto || metadata.PhotoContentType is null)
+        return Results.NotFound();
+    context.Response.Headers.CacheControl = "private, no-cache";
+    if (metadata.PhotoVersion is not null)
+    {
+        var etag = $"\"{metadata.PhotoVersion}\"";
+        context.Response.Headers.ETag = etag;
+        if (context.Request.Headers.IfNoneMatch.ToString().Split(',')
+            .Any(value => string.Equals(value.Trim(), etag, StringComparison.Ordinal)))
+            return Results.StatusCode(StatusCodes.Status304NotModified);
+    }
+    var photo = await db.AccountPlayers.AsNoTracking()
+        .Where(x => x.AccountId == accountId && x.PlayerId == playerId)
+        .Select(x => new { x.Photo, x.PhotoContentType, x.PhotoVersion }).SingleOrDefaultAsync();
+    if (photo?.Photo is not { Length: > 0 } bytes || photo.PhotoContentType is null)
+        return Results.NotFound();
+    if (photo.PhotoVersion is not null)
+        context.Response.Headers.ETag = $"\"{photo.PhotoVersion}\"";
+    return Results.File(bytes, photo.PhotoContentType);
 }).RequireAuthorization();
 app.MapGet("/games/photos/preview/{candidateId:long}", async (long candidateId, HttpContext context,
     IDbContextFactory<MeepleDbContext> factory) =>

@@ -110,6 +110,9 @@ namespace MeepleOS.DataLayer.Migrations
                     b.Property<string>("PhotoContentType")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PhotoVersion")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("AccountId", "PlayerId");
 
                     b.HasIndex("PlayerId");

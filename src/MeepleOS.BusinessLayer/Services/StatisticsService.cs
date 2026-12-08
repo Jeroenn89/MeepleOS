@@ -36,13 +36,29 @@ public sealed class StatisticsService(IGameSessionRepository sessions, IPlayerRe
         period ??= new(null, null);
         var history = await sessions.GetAllAsync(boardGameId, playerId, period.From, period.To);
         var allPlayers = await players.GetAllAsync();
+        return CalculateFilteredStatistics(history, allPlayers, playerId, groupBy);
+    }
+
+    public static FilteredStatistics CalculateFilteredStatistics(
+        IReadOnlyList<GameSessionResult> history, IReadOnlyList<PlayerResult> allPlayers,
+        int? playerId, string groupBy)
+    {
+        ValidateId(playerId, nameof(playerId));
+        if (groupBy is not ("week" or "month" or "year"))
+            throw new ArgumentException("Groepeer per 'week', 'month' of 'year'.", nameof(groupBy));
+        var appearancesByPlayer = history.SelectMany(session => session.Players)
+            .GroupBy(player => player.PlayerId)
+            .ToDictionary(group => group.Key, group => new
+            {
+                Plays = group.Count(), Wins = group.Count(player => player.IsWinner)
+            });
         var playerRows = allPlayers.Where(p => !playerId.HasValue || p.Id == playerId)
             .Select(p =>
             {
-                var appearances = history.SelectMany(s => s.Players).Where(x => x.PlayerId == p.Id).ToList();
-                var wins = appearances.Count(x => x.IsWinner);
-                return new PlayerStatistics(p.Id, p.Name, appearances.Count, wins,
-                    Percentage(wins, appearances.Count));
+                var appearances = appearancesByPlayer.GetValueOrDefault(p.Id);
+                var plays = appearances?.Plays ?? 0;
+                var wins = appearances?.Wins ?? 0;
+                return new PlayerStatistics(p.Id, p.Name, plays, wins, Percentage(wins, plays));
             }).Where(p => p.Plays > 0).OrderByDescending(p => p.Wins)
             .ThenByDescending(p => p.WinPercentage).ThenBy(p => p.PlayerName).ToList();
         return new FilteredStatistics(history.Count,

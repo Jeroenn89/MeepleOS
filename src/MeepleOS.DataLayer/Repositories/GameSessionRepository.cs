@@ -133,6 +133,45 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .ToListAsync();
     }
 
+    public async Task<Dictionary<int, int>> GetPlayCountsByBoardgameAsync()
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await AccessibleSessions(db, accountId).AsNoTracking()
+            .GroupBy(session => session.BoardGameId)
+            .Select(group => new { BoardGameId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.BoardGameId, row => row.Count);
+    }
+
+    public async Task<List<DashboardPlayResult>> GetDashboardPlaysAsync()
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await AccessibleSessions(db, accountId).AsNoTracking()
+            .Select(session => new DashboardPlayResult(session.BoardGameId, session.BoardGame.Name,
+                session.PlayedAt, session.Players.Where(player => player.IsWinner)
+                    .Select(player => new DashboardWinnerResult(player.PlayerId, player.Player.Name)).ToList()))
+            .ToListAsync();
+    }
+
+    public async Task<List<GameSessionResult>> GetRecentAsync(int count)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await AccessibleSessions(db, accountId).AsNoTracking()
+            .OrderByDescending(x => x.PlayedAt).ThenByDescending(x => x.Id).Take(count)
+            .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
+                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
+                    .ThenBy(p => p.Position)
+                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
+                    .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
+                        p.Score, p.Position, p.IsWinner)).ToList(),
+                x.Expansions.OrderBy(e => e.GameExpansionId)
+                    .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
+                        e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList()))
+            .ToListAsync();
+    }
+
     public async Task<GameSessionResult?> GetByIdAsync(int id)
     {
         var accountId = await account.GetAccountIdAsync();

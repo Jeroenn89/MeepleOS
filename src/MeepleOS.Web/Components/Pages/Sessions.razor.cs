@@ -6,6 +6,8 @@ namespace MeepleOS.Web.Components.Pages;
 
 public partial class Sessions
 {
+    private const int PageSize = 30;
+    private const int NextPageSize = 20;
     [Parameter, SupplyParameterFromQuery(Name = "playerId")]
     public int? SelectedPlayerId { get; set; }
 
@@ -13,6 +15,7 @@ public partial class Sessions
     public int? SelectedWithPlayerId { get; set; }
 
     private List<GameSessionResult>? history;
+    private int visibleCount = PageSize;
     private List<PlayedGame> games = [];
     private List<PlayerResult> players = [];
     private int gameId;
@@ -32,6 +35,7 @@ public partial class Sessions
             && SelectedWithPlayerId == appliedWithPlayerQuery) return;
 
         queryInitialized = true;
+        ResetVisible();
         appliedPlayerQuery = SelectedPlayerId;
         appliedWithPlayerQuery = SelectedWithPlayerId;
         playerId = SelectedPlayerId is > 0 ? SelectedPlayerId.Value : 0;
@@ -42,12 +46,17 @@ public partial class Sessions
     private void OnPlayerChanged()
     {
         if (withPlayerId == playerId) withPlayerId = 0;
+        ResetVisible();
     }
 
     private void OnWithPlayerChanged()
     {
         if (withPlayerId == playerId) withPlayerId = 0;
+        ResetVisible();
     }
+
+    private void ResetVisible() => visibleCount = PageSize;
+    private void LoadMore() => visibleCount += NextPageSize;
 
     private void ResetFilters()
     {
@@ -57,6 +66,7 @@ public partial class Sessions
         onlyWithNotes = false;
         fromDate = null;
         toDate = null;
+        ResetVisible();
         Navigation.NavigateTo("/sessions", replace: true);
     }
 

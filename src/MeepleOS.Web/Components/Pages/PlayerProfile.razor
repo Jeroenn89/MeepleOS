@@ -1,7 +1,6 @@
 @page "/players/{Id:int}"
 @inject PlayerService Players
 @inject GameSessionService Sessions
-@inject StatisticsService Stats
 @inject PlayerPhotoService Photos
 
 <PageTitle>@(player?.Name ?? "Speler") · MeepleOS</PageTitle>
@@ -112,7 +111,8 @@ else
                     {
                         var decisivePlays = rival.PlayerWins + rival.RivalWins;
                         var playerShare = decisivePlays == 0 ? 0 : (int)Math.Round(100.0 * rival.PlayerWins / decisivePlays);
-                        var rivalPhotoUrl = photoUrls.GetValueOrDefault(rival.RivalPlayerId);
+                        var rivalPhotoUrl = photoIds.Contains(rival.RivalPlayerId)
+                            ? $"/players/photo/{rival.RivalPlayerId}" : null;
                         <article class="rivalry-card">
                             <div class="rivalry-matchup">
                                 <span class="rivalry-side"><span class="rivalry-avatar" aria-hidden="true">

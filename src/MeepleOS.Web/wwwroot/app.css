@@ -471,6 +471,7 @@ h3 {
 .sessions-list-heading h2 { margin: 0; font-size: 1.35rem; }
 .sessions-list-heading span { color: var(--muted); font-size: .9rem; }
 .sessions-list { display: grid; gap: .75rem; }
+.sessions-load-more { display: block; margin: 1.25rem auto 0; }
 .session-card {
     display: grid;
     grid-template-columns: 82px minmax(0,1fr) minmax(140px,220px) 34px;

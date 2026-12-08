@@ -12,6 +12,9 @@ public interface IGameSessionRepository
         IReadOnlyList<SessionPlayerInput> players, IReadOnlySet<int> winnerPlayerIds,
         IReadOnlyCollection<int> expansionIds);
     Task<List<GameSessionResult>> GetAllAsync(int? boardGameId, int? playerId, DateOnly? from, DateOnly? to);
+    Task<Dictionary<int, int>> GetPlayCountsByBoardgameAsync();
+    Task<List<DashboardPlayResult>> GetDashboardPlaysAsync();
+    Task<List<GameSessionResult>> GetRecentAsync(int count);
     Task<GameSessionResult?> GetByIdAsync(int id);
     Task<GameSessionResult?> UpdateNotesAsync(int id, string? notes);
     Task<GameSessionResult?> UpdateExpansionsAsync(int id, IReadOnlyCollection<int> expansionIds);

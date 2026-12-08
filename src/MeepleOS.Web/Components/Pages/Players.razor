@@ -38,9 +38,9 @@ else
             <a class="card game-collection-card player-collection-card" href="/players/@player.Id">
                 <div class="player-collection-identity">
                     <span class="player-collection-avatar" aria-hidden="true">
-                        @if (photoUrls.TryGetValue(player.Id, out var photoUrl))
+                        @if (photoIds.Contains(player.Id))
                         {
-                            <img src="@photoUrl" alt="" />
+                            <img src="/players/photo/@player.Id" alt="" loading="lazy" decoding="async" />
                         }
                         else
                         {

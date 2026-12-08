@@ -5,7 +5,7 @@ namespace MeepleOS.Web.Components.Pages;
 public partial class Players
 {
     private List<PlayerResult>? players;
-    private Dictionary<int, string> photoUrls = [];
+    private HashSet<int> photoIds = [];
     private Dictionary<int, PlayerStatistics> statsByPlayer = [];
     private Dictionary<int, int> playRanks = [];
     private Dictionary<int, int> winRateRanks = [];
@@ -26,7 +26,7 @@ public partial class Players
     protected override async Task OnInitializedAsync()
     {
         players = await PlayerService.GetAllAsync();
-        photoUrls = await Photos.GetAllAsync();
+        photoIds = await Photos.GetAvailablePlayerIdsAsync();
         statsByPlayer = (await Stats.GetPlayerStatisticsAsync())
             .ToDictionary(statistic => statistic.PlayerId);
         var statistics = statsByPlayer.Values;

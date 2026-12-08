@@ -13,7 +13,7 @@
 <div class="filters sessions-filters">
     <label>
         Bordspel
-        <select @bind="gameId">
+        <select @bind="gameId" @bind:after="ResetVisible">
             <option value="0">Alle bordspellen</option>
             @foreach (var game in games)
             {
@@ -43,14 +43,14 @@
     </label>
     <label>
         Vanaf
-        <input type="date" @bind="fromDate" @bind:format="yyyy-MM-dd" />
+        <input type="date" @bind="fromDate" @bind:after="ResetVisible" @bind:format="yyyy-MM-dd" />
     </label>
     <label>
         Tot en met
-        <input type="date" @bind="toDate" @bind:format="yyyy-MM-dd" />
+        <input type="date" @bind="toDate" @bind:after="ResetVisible" @bind:format="yyyy-MM-dd" />
     </label>
     <label class="sessions-notes-filter">
-        <input type="checkbox" @bind="onlyWithNotes" />
+        <input type="checkbox" @bind="onlyWithNotes" @bind:after="ResetVisible" />
         Alleen potjes met opmerking
     </label>
     <button type="button" class="filter-clear-button" @onclick="ResetFilters">Filters wissen</button>
@@ -77,7 +77,7 @@ else
     else
     {
         <div class="sessions-list">
-            @foreach (var session in visibleSessions)
+            @foreach (var session in visibleSessions.Take(visibleCount))
             {
                 var winners = session.Players.Where(player => player.IsWinner).Select(player => player.PlayerName).ToList();
                 var sessionLabel = $"{session.BoardGameName}, {session.PlayedAt:dd-MM-yyyy}, winnaar: {string.Join(", ", winners)}"
@@ -104,5 +104,11 @@ else
                 </a>
             }
         </div>
+        @if (visibleSessions.Count > visibleCount)
+        {
+            <button type="button" class="sessions-load-more" @onclick="LoadMore">
+                Meer potjes tonen
+            </button>
+        }
     }
 }

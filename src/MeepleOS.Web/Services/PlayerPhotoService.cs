@@ -8,6 +8,15 @@ public sealed class PlayerPhotoService(IDbContextFactory<MeepleDbContext> dbFact
 {
     public const int MaxPhotoBytes = 2 * 1024 * 1024;
 
+    public async Task<HashSet<int>> GetAvailablePlayerIdsAsync()
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return (await db.AccountPlayers.AsNoTracking()
+            .Where(x => x.AccountId == accountId && x.Photo != null && x.PhotoContentType != null)
+            .Select(x => x.PlayerId).ToListAsync()).ToHashSet();
+    }
+
     public async Task<Dictionary<int, string>> GetAllAsync()
     {
         var accountId = await account.GetAccountIdAsync();
@@ -43,6 +52,7 @@ public sealed class PlayerPhotoService(IDbContextFactory<MeepleDbContext> dbFact
             ?? throw new InvalidOperationException("Speler niet gevonden in jouw account.");
         accountPlayer.Photo = bytes;
         accountPlayer.PhotoContentType = contentType;
+        accountPlayer.PhotoVersion = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
     }
 
@@ -55,6 +65,7 @@ public sealed class PlayerPhotoService(IDbContextFactory<MeepleDbContext> dbFact
             ?? throw new InvalidOperationException("Speler niet gevonden in jouw account.");
         accountPlayer.Photo = null;
         accountPlayer.PhotoContentType = null;
+        accountPlayer.PhotoVersion = null;
         await db.SaveChangesAsync();
     }
 

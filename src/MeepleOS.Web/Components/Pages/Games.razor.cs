@@ -52,9 +52,7 @@ public partial class Games : IAsyncDisposable
             _ => Random.Shared.Next(5) == 0
                 ? DecorationStyles[Random.Shared.Next(DecorationStyles.Length)]
                 : "");
-        playCounts = (await SessionService.GetAllAsync())
-            .GroupBy(session => session.BoardGameId)
-            .ToDictionary(group => group.Key, group => group.Count());
+        playCounts = await SessionService.GetPlayCountsByBoardgameAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

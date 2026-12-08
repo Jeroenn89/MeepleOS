@@ -33,8 +33,9 @@ public partial class SessionDetail
 
     protected override async Task OnParametersSetAsync()
     {
-        session = (await Sessions.GetAllAsync()).FirstOrDefault(x => x.Id == Id);
-        photoUrl = session is null ? null : await Photos.GetAsync(session.BoardGameId);
+        session = await Sessions.GetByIdAsync(Id);
+        photoUrl = session is not null && await Photos.HasAsync(session.BoardGameId)
+            ? $"/games/cover/{session.BoardGameId}" : null;
         editingNotes = false;
         noteDraft = session?.Notes ?? "";
         noteError = null;

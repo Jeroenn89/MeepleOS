@@ -19,6 +19,13 @@ public sealed class PlayerService(IPlayerRepository players)
 
     public Task<List<PlayerResult>> GetAllAsync() => players.GetAllAsync();
 
+    public Task<PlayerResult?> GetByIdAsync(int id)
+    {
+        if (id < 1)
+            return Task.FromResult<PlayerResult?>(null);
+        return players.GetByIdAsync(id);
+    }
+
     public async Task<PlayerResult> UpdateAsync(int id, string name)
     {
         if (id < 1)

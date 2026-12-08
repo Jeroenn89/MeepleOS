@@ -55,7 +55,7 @@ else
                 <div class="game-card-header">
                     @if (hasPhoto && viewMode != "names")
                     {
-                        <span class="game-card-cover"><img src="/games/cover/@game.Id" alt="" loading="lazy" decoding="async" /></span>
+                        <span class="game-card-cover"><img src="/games/cover/@game.Id?display=true" alt="" loading="lazy" decoding="async" /></span>
                     }
                     <h2>@game.Name</h2>
                 </div>

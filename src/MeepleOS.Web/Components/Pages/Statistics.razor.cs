@@ -107,17 +107,13 @@ public partial class Statistics
                 _ => StatisticsPeriod.Create()
             };
 
-            filtered = await Stats.GetFilteredStatisticsAsync(
-                playerId == 0 ? null : playerId,
-                gameId == 0 ? null : gameId,
-                groupBy,
-                selectedPeriod);
-
             selectedSessions = await Sessions.GetAllAsync(
                 gameId == 0 ? null : gameId,
                 playerId == 0 ? null : playerId,
                 selectedPeriod.From,
                 selectedPeriod.To);
+            filtered = StatisticsService.CalculateFilteredStatistics(
+                selectedSessions, players, playerId == 0 ? null : playerId, groupBy);
             linePoints = selectedSessions.GroupBy(session => session.PlayedAt)
                 .OrderBy(group => group.Key)
                 .Select(group => new LineChartPoint(group.Key, group.Count())).ToList();

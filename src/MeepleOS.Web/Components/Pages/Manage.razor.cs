@@ -17,6 +17,10 @@ public partial class Manage
     private List<GameExpansionResult> expansions = [];
     private List<PlayerResult> players = [];
     private List<GameSessionResult> sessions = [];
+    private bool gamesLoaded;
+    private bool expansionsLoaded;
+    private bool playersLoaded;
+    private bool sessionsLoaded;
     private List<ParticipantRow> rows = [];
     private HashSet<int> selectedExpansionIds = [];
 
@@ -77,7 +81,21 @@ public partial class Manage
         _ => $"item #{deleteId}"
     };
 
-    private void OpenSection(int section) => openSection = openSection == section ? -1 : section;
+    private async Task OpenSection(int section)
+    {
+        if (openSection == section)
+        {
+            openSection = -1;
+            return;
+        }
+        try
+        {
+            await EnsureSectionDataAsync(section);
+            openSection = section;
+            error = "";
+        }
+        catch (Exception exception) { error = exception.Message; }
+    }
 
     private IEnumerable<BoardgameResult> MatchingGames(string searchTerm) =>
         games.Where(game => game.Name.Contains(searchTerm.Trim(), StringComparison.OrdinalIgnoreCase)).Take(8);
@@ -139,7 +157,8 @@ public partial class Manage
 
     protected override async Task OnInitializedAsync()
     {
-        await Reload();
+        if (SelectedSessionId is > 0 || NewSessionBoardGameId is > 0)
+            await EnsureSectionDataAsync(3);
         if (SelectedSessionId is int selectedId && sessions.Any(session => session.Id == selectedId))
         {
             editSessionId = selectedId;
@@ -162,17 +181,42 @@ public partial class Manage
         await cancelDeleteButton.FocusAsync();
     }
 
-    private async Task Reload()
+    private async Task EnsureSectionDataAsync(int section)
     {
-        games = await GameService.GetAllAsync();
-        expansions = await ExpansionService.GetAllAsync();
-        players = await PlayerService.GetAllAsync();
-        sessions = await SessionService.GetAllAsync();
-        foreach (var row in rows)
-            row.Name = players.FirstOrDefault(player => player.Id == row.Id)?.Name ?? row.Name;
+        if (section is (0 or 1 or 3) && !gamesLoaded)
+        {
+            games = await GameService.GetAllAsync();
+            gamesLoaded = true;
+        }
+        if (section is (1 or 3) && !expansionsLoaded)
+        {
+            expansions = await ExpansionService.GetAllAsync();
+            expansionsLoaded = true;
+        }
+        if (section is (2 or 3) && !playersLoaded)
+        {
+            players = await PlayerService.GetAllAsync();
+            playersLoaded = true;
+        }
+        if (section == 3 && !sessionsLoaded)
+        {
+            sessions = await SessionService.GetAllAsync();
+            sessionsLoaded = true;
+        }
+    }
 
-        rows = rows.Where(row => players.Any(player => player.Id == row.Id)).ToList();
-
+    private async Task ReloadLoadedAsync()
+    {
+        if (gamesLoaded) games = await GameService.GetAllAsync();
+        if (expansionsLoaded) expansions = await ExpansionService.GetAllAsync();
+        if (playersLoaded)
+        {
+            players = await PlayerService.GetAllAsync();
+            foreach (var row in rows)
+                row.Name = players.FirstOrDefault(player => player.Id == row.Id)?.Name ?? row.Name;
+            rows = rows.Where(row => players.Any(player => player.Id == row.Id)).ToList();
+        }
+        if (sessionsLoaded) sessions = await SessionService.GetAllAsync();
     }
 
     private void LoadGame()
@@ -307,7 +351,7 @@ public partial class Manage
             return;
         }
         await ActivityLog.LogAsync(accountId, operation, parameters);
-        try { await Reload(); message = successMessage; }
+        try { await ReloadLoadedAsync(); message = successMessage; }
         catch (Exception exception) { error = exception.Message; }
 
         async Task<string?> TryAccountId()

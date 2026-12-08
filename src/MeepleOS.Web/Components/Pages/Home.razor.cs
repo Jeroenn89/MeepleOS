@@ -7,7 +7,8 @@ namespace MeepleOS.Web.Components.Pages;
 public partial class Home
 {
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
-    private List<GameSessionResult>? history;
+    private List<DashboardPlayResult>? history;
+    private List<GameSessionResult> recentSessions = [];
     private int playerCount;
     private int gameCount;
     private long estimatedMinutes;
@@ -32,7 +33,8 @@ public partial class Home
     {
         var games = await Games.GetCollectionAsync();
         var players = await Players.GetAllAsync();
-        history = await Sessions.GetAllAsync();
+        history = await Sessions.GetDashboardPlaysAsync();
+        recentSessions = await Sessions.GetRecentAsync(6);
         gameCount = games.Count;
         playerCount = players.Count;
         var minutesByGame = games.ToDictionary(game => game.Id, game => game.EstimatedMinutes);
@@ -84,15 +86,14 @@ public partial class Home
         .Select(group => new ChartItem(group.Key.BoardGameName, group.Count())).ToList();
 
     private List<ChartItem> WinBars => Filter(winPeriod, winYear, winMonth, winFrom, winTo)
-        .SelectMany(session => session.Players)
-        .Where(player => player.IsWinner)
+        .SelectMany(session => session.Winners)
         .GroupBy(player => new { player.PlayerId, player.PlayerName })
         .OrderByDescending(group => group.Count())
         .ThenBy(group => group.Key.PlayerName)
         .Take(8)
         .Select(group => new ChartItem(group.Key.PlayerName, group.Count())).ToList();
 
-    private IEnumerable<GameSessionResult> Filter(string period, int year, int month, DateTime? from, DateTime? to)
+    private IEnumerable<DashboardPlayResult> Filter(string period, int year, int month, DateTime? from, DateTime? to)
     {
         var sessions = history ?? [];
         return period switch

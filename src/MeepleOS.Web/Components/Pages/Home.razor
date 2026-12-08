@@ -53,7 +53,7 @@ else
             }
             else
             {
-                @foreach (var session in history.OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).Take(6))
+                @foreach (var session in recentSessions)
                 {
                     <p>
                         <a href="/sessions/@session.Id">@session.BoardGameName</a> <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" />

@@ -12,7 +12,7 @@ public partial class PlayerProfile
 
     private PlayerResult? player;
     private string? photoUrl;
-    private Dictionary<int, string> photoUrls = [];
+    private HashSet<int> photoIds = [];
     private string? photoMessage;
     private bool photoError;
     private bool photoBusy;
@@ -37,12 +37,12 @@ public partial class PlayerProfile
 
     protected override async Task OnParametersSetAsync()
     {
-        player = (await Players.GetAllAsync()).FirstOrDefault(player => player.Id == Id);
+        player = await Players.GetByIdAsync(Id);
         if (player is null)
             return;
 
-        photoUrls = await Photos.GetAllAsync();
-        photoUrl = photoUrls.GetValueOrDefault(Id);
+        photoIds = await Photos.GetAvailablePlayerIdsAsync();
+        photoUrl = photoIds.Contains(Id) ? $"/players/photo/{Id}" : null;
         photoMessage = null;
 
         history = (await Sessions.GetAllAsync(playerId: Id))
@@ -50,9 +50,8 @@ public partial class PlayerProfile
         rivalries = RivalryCalculator.Calculate(Id, history);
         rivalSearch = "";
         scoredSessions = history.Where(session => session.Players.Any(participant => participant.PlayerId == Id && participant.Score.HasValue)).ToList();
-        var statistics = (await Stats.GetPlayerStatisticsAsync(playerId: Id)).Single();
-        wins = statistics.Wins;
-        percentage = statistics.WinPercentage;
+        wins = history.Count(session => session.Players.Any(participant => participant.PlayerId == Id && participant.IsWinner));
+        percentage = history.Count == 0 ? 0 : wins * 100.0 / history.Count;
 
         gameBars = history
             .GroupBy(session => session.BoardGameName)
@@ -75,8 +74,8 @@ public partial class PlayerProfile
             stage = "save";
             await Photos.SetAsync(Id, Convert.FromBase64String(crop));
             stage = "reload";
-            photoUrl = await Photos.GetAsync(Id);
-            if (photoUrl is not null) photoUrls[Id] = photoUrl;
+            photoUrl = $"/players/photo/{Id}?v={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+            photoIds.Add(Id);
             photoMessage = "Profielfoto opgeslagen.";
             photoError = false;
         }
@@ -118,7 +117,7 @@ public partial class PlayerProfile
         {
             await Photos.RemoveAsync(Id);
             photoUrl = null;
-            photoUrls.Remove(Id);
+            photoIds.Remove(Id);
             photoMessage = "Profielfoto verwijderd.";
             photoError = false;
         }
