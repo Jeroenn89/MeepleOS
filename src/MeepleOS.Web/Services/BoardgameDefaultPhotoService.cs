@@ -107,6 +107,20 @@ public sealed class BoardgameDefaultPhotoService(IDbContextFactory<MeepleDbConte
         await db.SaveChangesAsync();
     }
 
+    public async Task SetWithoutBackgroundAsync(int boardGameId, byte[] pngBytes)
+    {
+        await RequireAdminAsync();
+        if (pngBytes.Length is 0 or > BoardgamePhotoService.MaxStoredBytes
+            || BoardgamePhotoService.DetectContentType(pngBytes) != "image/png")
+            throw new ArgumentException("De bewerkte afbeelding moet een PNG van maximaal 2 MB zijn.");
+        await using var db = await factory.CreateDbContextAsync();
+        var game = await db.Boardgames.SingleOrDefaultAsync(x => x.Id == boardGameId
+            && x.DefaultPhoto != null && x.DefaultPhotoContentType != null)
+            ?? throw new ArgumentException("Dit spel heeft geen standaardafbeelding om te bewerken.");
+        SetPhoto(game, pngBytes, "image/png");
+        await db.SaveChangesAsync();
+    }
+
     public async Task CopyFromAccountAsync(int boardGameId, string sourceAccountId)
     {
         await RequireAdminAsync();

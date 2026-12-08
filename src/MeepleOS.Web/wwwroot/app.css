@@ -1824,10 +1824,10 @@ input.photo-crop-zoom[type=range], .photo-crop-zoom input[type=range] { width: 1
 .game-photo-toolbar > span { margin-right: .25rem; color: var(--muted); font-size: .82rem; font-weight: 700; }
 .game-photo-action, button.game-photo-action { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: .3rem .6rem; border: 1px solid var(--line-soft); border-radius: .35rem; background: transparent; color: var(--muted); font-size: .8rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
 .game-photo-action:hover, button.game-photo-action:hover { border-color: var(--accent); background: var(--surface-deep); color: var(--ink); }
-.game-photo-toolbar button.game-photo-background-action { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 1px solid var(--line-soft); border-radius: .35rem; background: transparent; box-shadow: none; color: var(--muted); cursor: pointer; }
-.game-photo-toolbar button.game-photo-background-action svg { width: 17px; height: 17px; }
-.game-photo-toolbar button.game-photo-background-action:hover, .game-photo-toolbar button.game-photo-background-action:focus-visible { border-color: var(--accent); background: var(--surface-deep); color: var(--ink); }
-.game-photo-toolbar button.game-photo-background-action:disabled { opacity: .5; cursor: wait; }
+button.game-photo-background-action { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 1px solid var(--line-soft); border-radius: .35rem; background: transparent; box-shadow: none; color: var(--muted); cursor: pointer; }
+button.game-photo-background-action svg { width: 17px; height: 17px; }
+button.game-photo-background-action:hover, button.game-photo-background-action:focus-visible { border-color: var(--accent); background: var(--surface-deep); color: var(--ink); }
+button.game-photo-background-action:disabled { opacity: .5; cursor: wait; }
 .game-photo-input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 900px) {
     .game-profile-hero { grid-template-columns: minmax(0,1fr); }

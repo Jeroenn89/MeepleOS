@@ -2,7 +2,9 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
 @using MeepleOS.Web.Services
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
 @inject BoardgameDefaultPhotoService Defaults
+@inject IJSRuntime Js
 
 <PageTitle>Standaardafbeeldingen · MeepleOS</PageTitle>
 <div class="admin-photos-page">
@@ -88,6 +90,16 @@
                             </section>
                             @if (game.HasDefaultPhoto)
                             {
+                                <section>
+                                    <h3>Standaardafbeelding bewerken</h3>
+                                    <button type="button" class="game-photo-background-action" aria-label="Egale achtergrond verwijderen" title="Egale achtergrond verwijderen"
+                                            disabled="@busy" @onclick="() => PreviewBackgroundRemoval(game.Id)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M3 16.5 12.8 6.7a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10.5 20H6.5L3 16.5Z" />
+                                            <path d="m7.5 12 5 5M10.5 20H21" />
+                                        </svg>
+                                    </button>
+                                </section>
                                 <section class="admin-photos-remove">
                                     <h3>Standaardafbeelding verwijderen</h3>
                                     @if (confirmRemove)
@@ -103,6 +115,24 @@
                     }
                 </section>
             }
+        </div>
+    }
+
+    @if (backgroundPreviewUrl is not null)
+    {
+        <div class="game-background-overlay" @onclick="CloseBackgroundPreview">
+            <section class="game-background-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-background-title" @onclick:stopPropagation>
+                <h2 id="admin-background-title">Egale achtergrond verwijderen</h2>
+                <p>Controleer of de doos helemaal zichtbaar blijft.</p>
+                <div class="game-background-comparison">
+                    <div><strong>Origineel</strong><div class="game-background-image"><img src="@backgroundOriginalUrl" alt="Originele standaardafbeelding" /></div></div>
+                    <div><strong>Zonder achtergrond</strong><div class="game-background-image"><img src="@backgroundPreviewUrl" alt="Bewerkte standaardafbeelding met transparante achtergrond" /></div></div>
+                </div>
+                <div class="game-background-actions">
+                    <button type="button" class="game-photo-action" disabled="@busy" @onclick="CloseBackgroundPreview">Annuleren</button>
+                    <button type="button" class="button" disabled="@busy" @onclick="SaveBackgroundRemoval">Bewaren</button>
+                </div>
+            </section>
         </div>
     }
 
@@ -123,6 +153,9 @@
     private string query = "";
     private string filter = "all";
     private string? message;
+    private string? backgroundPreviewUrl;
+    private string? backgroundOriginalUrl;
+    private int? backgroundGameId;
     private bool error;
     private bool busy;
     private bool loading;
@@ -183,6 +216,7 @@
 
     private async Task ToggleGame(int id)
     {
+        CloseBackgroundPreview();
         if (selectedGameId == id) { selectedGameId = null; sources = []; return; }
         selectedGameId = id;
         confirmRemove = false;
@@ -206,6 +240,64 @@
         confirmRemove = false;
         message = "Standaardafbeelding verwijderd.";
     });
+
+    private async Task PreviewBackgroundRemoval(int id)
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        error = false;
+        try
+        {
+            var originalUrl = $"/admin/photos/default/{id}?v={imageVersion}";
+            var result = await Js.InvokeAsync<BackgroundRemovalResult>("meeplePhotoBackground.remove", originalUrl);
+            if (selectedGameId != id) return;
+            if (result.Status == "ok")
+            {
+                backgroundGameId = id;
+                backgroundOriginalUrl = originalUrl;
+                backgroundPreviewUrl = result.DataUrl;
+            }
+            else
+            {
+                message = result.Status switch
+                {
+                    "no-background" => "Geen egale achtergrond gevonden bij deze foto.",
+                    "too-much" => "Er zou te veel van de afbeelding verdwijnen.",
+                    "too-large" => "De transparante afbeelding is te groot. Kies een kleinere foto.",
+                    _ => throw new InvalidOperationException("Onbekend resultaat van de achtergrondbewerking.")
+                };
+            }
+        }
+        catch (Exception)
+        {
+            message = "De achtergrond kon niet worden verwijderd.";
+            error = true;
+        }
+        finally { busy = false; }
+    }
+
+    private void CloseBackgroundPreview()
+    {
+        backgroundPreviewUrl = null;
+        backgroundOriginalUrl = null;
+        backgroundGameId = null;
+    }
+
+    private async Task SaveBackgroundRemoval()
+    {
+        if (busy || backgroundGameId is not int id || backgroundPreviewUrl is null) return;
+        var preview = backgroundPreviewUrl;
+        await Run(async () =>
+        {
+            const string prefix = "data:image/png;base64,";
+            if (!preview.StartsWith(prefix, StringComparison.Ordinal))
+                throw new ArgumentException("De bewerkte afbeelding is ongeldig.");
+            await Defaults.SetWithoutBackgroundAsync(id, Convert.FromBase64String(preview[prefix.Length..]));
+            CloseBackgroundPreview();
+            message = "Achtergrond van de standaardafbeelding verwijderd en opgeslagen.";
+        });
+    }
 
     private async Task Upload(int id, InputFileChangeEventArgs args) => await Run(async () =>
     {
@@ -238,4 +330,6 @@
         catch (Exception ex) { message = ex is ArgumentException ? ex.Message : "Bewerking mislukt."; error = true; }
         finally { busy = false; }
     }
+
+    private sealed record BackgroundRemovalResult(string Status, string? DataUrl);
 }
