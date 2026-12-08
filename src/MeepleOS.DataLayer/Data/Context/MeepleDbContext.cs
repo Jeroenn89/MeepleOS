@@ -10,6 +10,10 @@ public sealed class MeepleDbContext(DbContextOptions<MeepleDbContext> options) :
     public DbSet<BoardgamePhotoSearch> BoardgamePhotoSearches => Set<BoardgamePhotoSearch>();
     public DbSet<BoardgamePhotoSearchAttempt> BoardgamePhotoSearchAttempts => Set<BoardgamePhotoSearchAttempt>();
     public DbSet<BoardgamePhotoCandidate> BoardgamePhotoCandidates => Set<BoardgamePhotoCandidate>();
+    public DbSet<ExpansionPhotoSearch> ExpansionPhotoSearches => Set<ExpansionPhotoSearch>();
+    public DbSet<ExpansionPhotoCandidate> ExpansionPhotoCandidates => Set<ExpansionPhotoCandidate>();
+    public DbSet<AccountExpansionPhoto> AccountExpansionPhotos => Set<AccountExpansionPhoto>();
+    public DbSet<AccountExpansion> AccountExpansions => Set<AccountExpansion>();
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
     public DbSet<AccountPlayer> AccountPlayers => Set<AccountPlayer>();
     public DbSet<AccountGameSession> AccountGameSessions => Set<AccountGameSession>();
@@ -45,6 +49,27 @@ public sealed class MeepleDbContext(DbContextOptions<MeepleDbContext> options) :
         modelBuilder.Entity<BoardgamePhotoCandidate>().HasOne(x => x.Search).WithMany()
             .HasForeignKey(x => new { x.AccountId, x.BoardGameId }).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<BoardgamePhotoCandidate>().HasIndex(x => new { x.AccountId, x.BoardGameId });
+        modelBuilder.Entity<ExpansionPhotoSearch>().HasKey(x => new { x.AccountId, x.ExpansionId });
+        modelBuilder.Entity<ExpansionPhotoSearch>().HasOne(x => x.Account).WithMany()
+            .HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExpansionPhotoSearch>().HasOne(x => x.Expansion).WithMany()
+            .HasForeignKey(x => x.ExpansionId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExpansionPhotoSearch>().HasIndex(x => new { x.Status, x.LastAttemptUtc });
+        modelBuilder.Entity<ExpansionPhotoCandidate>().HasOne(x => x.Search).WithMany()
+            .HasForeignKey(x => new { x.AccountId, x.ExpansionId }).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExpansionPhotoCandidate>().HasIndex(x => new { x.AccountId, x.ExpansionId });
+        modelBuilder.Entity<AccountExpansionPhoto>().HasKey(x => new { x.AccountId, x.ExpansionId });
+        modelBuilder.Entity<AccountExpansionPhoto>().HasOne(x => x.Account).WithMany()
+            .HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<AccountExpansionPhoto>().HasOne(x => x.Expansion).WithMany()
+            .HasForeignKey(x => x.ExpansionId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<AccountExpansionPhoto>().HasIndex(x => x.ExpansionId);
+        modelBuilder.Entity<AccountExpansion>().HasKey(x => new { x.AccountId, x.ExpansionId });
+        modelBuilder.Entity<AccountExpansion>().HasOne(x => x.Account).WithMany()
+            .HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<AccountExpansion>().HasOne(x => x.Expansion).WithMany()
+            .HasForeignKey(x => x.ExpansionId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<AccountExpansion>().HasIndex(x => x.ExpansionId);
         modelBuilder.Entity<AccountPlayer>().HasKey(x => new { x.AccountId, x.PlayerId });
         modelBuilder.Entity<AccountPlayer>().HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<AccountPlayer>().HasOne(x => x.Player).WithMany().HasForeignKey(x => x.PlayerId).OnDelete(DeleteBehavior.Restrict);

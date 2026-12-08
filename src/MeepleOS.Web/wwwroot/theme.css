@@ -89,6 +89,7 @@ html[data-theme="dark"] :is(.shell, .auth-header, .auth-main, .admin-shell) { po
     }
 }
 html[data-theme="dark"] a { color: var(--accent); }
+html[data-theme="dark"] .collection-kind-tabs a.selected { color: #1B1712; }
 html[data-theme="dark"] :is(.game-collection-card, .session-card, .bar-row-link, .profile-record-list a, .profile-score-list a) { color: var(--ink); }
 html[data-theme="dark"] .profile-hero h1 a { color: inherit; }
 html[data-theme="dark"] :is(.auth-card h1, .account-create summary, .account-list summary, .account-list h2, .activity-log h2, .activity-log summary strong) { color: var(--ink); }

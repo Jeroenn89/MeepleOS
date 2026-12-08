@@ -1,0 +1,287 @@
+@page "/admin/expansion-photos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@inject ExpansionPhotoService Photos
+@inject IJSRuntime Js
+
+<PageTitle>Uitbreidingsfoto's · MeepleOS</PageTitle>
+<div class="admin-photos-page">
+    <a class="profile-back" href="/admin">← Beheerderspagina</a>
+    <header class="admin-photos-header">
+        <div><h1>Uitbreidingsfoto's</h1><p>Beheer de standaardafbeeldingen die gebruikers zonder eigen foto bij uitbreidingen zien.</p></div>
+        <a class="button secondary" href="/admin/expansion-photos/search">Afbeeldingen zoeken met Tavily</a>
+    </header>
+    <nav class="collection-kind-tabs" aria-label="Fotobeheer">
+        <a href="/admin/photos">Bordspelfoto's</a>
+        <a class="selected" aria-current="page" href="/admin/expansion-photos">Uitbreidingsfoto's</a>
+    </nav>
+    <div class="admin-photos-toolbar card">
+        <label>Uitbreiding of bordspel zoeken
+            <input type="search" @bind="query" @bind:event="oninput" @bind:after="SearchChanged" placeholder="Naam van uitbreiding of bordspel" />
+        </label>
+        <label>Toon
+            <select @bind="filter" @bind:after="FilterChanged">
+                <option value="all">Alle uitbreidingen</option>
+                <option value="missing">Zonder foto</option>
+                <option value="ready">Met foto</option>
+            </select>
+        </label>
+    </div>
+    @if (message is not null) { <p class="@(error ? "error" : "notice")" role="status">@message</p> }
+    <p class="admin-photos-count" role="status">@pageData.TotalCount @(pageData.TotalCount == 1 ? "uitbreiding" : "uitbreidingen") · pagina @currentPage van @PageCount</p>
+    @if (pageData.Items.Count == 0)
+    {
+        <div class="card admin-photos-empty">Geen uitbreidingen gevonden.</div>
+    }
+    else
+    {
+        <div class="admin-photos-list">
+            @foreach (var expansion in pageData.Items)
+            {
+                <section class="card admin-photos-item" @key="expansion.Id">
+                    <div class="admin-photos-row">
+                        <div class="admin-photos-thumb">
+                            @if (expansion.HasPhoto) { <img src="/admin/expansion-photos/default/@expansion.Id?v=@imageVersion" alt="" loading="lazy" /> }
+                            else { <span aria-hidden="true">◇</span> }
+                        </div>
+                        <div class="admin-photos-game">
+                            <h2>@expansion.Name</h2>
+                            <div class="admin-photos-meta"><span>@expansion.BoardGameName</span><span class="admin-photos-status @(expansion.HasPhoto ? "is-ready" : "")">@(expansion.HasPhoto ? "Standaard ingesteld" : "Geen standaard")</span></div>
+                        </div>
+                        <button type="button" class="game-photo-action admin-photos-manage" aria-expanded="@(selectedExpansionId == expansion.Id)"
+                                disabled="@busy" @onclick="() => ToggleExpansion(expansion.Id)">@(selectedExpansionId == expansion.Id ? "Sluiten" : "Afbeelding beheren")</button>
+                    </div>
+                    @if (selectedExpansionId == expansion.Id)
+                    {
+                        <div class="admin-photos-detail">
+                            <section>
+                                <h3>@(expansion.HasPhoto ? "Standaardafbeelding vervangen" : "Standaardafbeelding toevoegen")</h3>
+                                <p>PNG, JPEG of WebP. Deze foto verschijnt bij gebruikers zonder eigen uitbreidingsfoto.</p>
+                                <InputFile @key="(expansion.Id, imageVersion)" OnChange="args => Upload(expansion.Id, args)" accept="image/png,image/jpeg,image/webp" disabled="@busy" />
+                            </section>
+                            @if (expansion.HasPhoto)
+                            {
+                                <section>
+                                    <h3>Afbeelding bewerken</h3>
+                                    <button type="button" class="game-photo-background-action" aria-label="Egale achtergrond verwijderen" title="Egale achtergrond verwijderen"
+                                            disabled="@busy" @onclick="() => PreviewBackgroundRemoval(expansion.Id)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M3 16.5 12.8 6.7a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10.5 20H6.5L3 16.5Z" />
+                                            <path d="m7.5 12 5 5M10.5 20H21" />
+                                        </svg>
+                                    </button>
+                                </section>
+                                <section class="admin-photos-remove">
+                                    <h3>Standaardafbeelding verwijderen</h3>
+                                    @if (confirmRemove)
+                                    {
+                                        <p>Gebruikers zonder eigen foto zien daarna geen afbeelding voor deze uitbreiding.</p>
+                                        <button type="button" class="game-photo-action" @onclick="() => confirmRemove = false">Annuleren</button>
+                                        <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Remove(expansion.Id)">Ja, standaard verwijderen</button>
+                                    }
+                                    else { <button type="button" class="game-photo-action" @onclick="() => confirmRemove = true">Verwijderen…</button> }
+                                </section>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    }
+    @if (backgroundPreviewUrl is not null)
+    {
+        <div class="game-background-overlay" @onclick="CloseBackgroundPreview">
+            <section class="game-background-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-expansion-background-title" @onclick:stopPropagation>
+                <h2 id="admin-expansion-background-title">Egale achtergrond verwijderen</h2>
+                <p>Controleer of de doos helemaal zichtbaar blijft.</p>
+                <div class="game-background-comparison">
+                    <div><strong>Origineel</strong><div class="game-background-image"><img src="@backgroundOriginalUrl" alt="Originele uitbreidingsfoto" /></div></div>
+                    <div><strong>Zonder achtergrond</strong><div class="game-background-image"><img src="@backgroundPreviewUrl" alt="Bewerkte uitbreidingsfoto met transparante achtergrond" /></div></div>
+                </div>
+                <div class="game-background-actions">
+                    <button type="button" class="game-photo-action" disabled="@busy" @onclick="CloseBackgroundPreview">Annuleren</button>
+                    <button type="button" class="button" disabled="@busy" @onclick="SaveBackgroundRemoval">Bewaren</button>
+                </div>
+            </section>
+        </div>
+    }
+    @if (PageCount > 1)
+    {
+        <nav class="admin-photos-pagination" aria-label="Uitbreidingspagina's">
+            <button type="button" class="game-photo-action" disabled="@(currentPage == 1 || loading)" @onclick="() => GoToPage(currentPage - 1)">← Vorige</button>
+            <span>Pagina @currentPage van @PageCount</span>
+            <button type="button" class="game-photo-action" disabled="@(currentPage == PageCount || loading)" @onclick="() => GoToPage(currentPage + 1)">Volgende →</button>
+        </nav>
+    }
+</div>
+
+@code {
+    private const int PageSize = 24;
+    private AdminExpansionPhotoPage pageData = new([], 0);
+    private string query = "";
+    private string filter = "all";
+    private string? message;
+    private string? backgroundPreviewUrl;
+    private string? backgroundOriginalUrl;
+    private int? backgroundExpansionId;
+    private bool error;
+    private bool busy;
+    private bool loading;
+    private bool confirmRemove;
+    private int? selectedExpansionId;
+    private int currentPage = 1;
+    private int searchGeneration;
+    private int loadGeneration;
+    private long imageVersion;
+    private int PageCount => Math.Max(1, (pageData.TotalCount + PageSize - 1) / PageSize);
+
+    protected override Task OnInitializedAsync() => LoadPage();
+
+    private async Task SearchChanged()
+    {
+        var generation = ++searchGeneration;
+        await Task.Delay(250);
+        if (generation != searchGeneration) return;
+        currentPage = 1;
+        selectedExpansionId = null;
+        await LoadPage();
+    }
+
+    private async Task FilterChanged()
+    {
+        searchGeneration++;
+        currentPage = 1;
+        selectedExpansionId = null;
+        await LoadPage();
+    }
+
+    private async Task GoToPage(int next)
+    {
+        if (next < 1 || next > PageCount) return;
+        currentPage = next;
+        selectedExpansionId = null;
+        await LoadPage();
+    }
+
+    private async Task LoadPage()
+    {
+        var request = ++loadGeneration;
+        loading = true;
+        try
+        {
+            var result = await Photos.GetCatalogPageAsync(query, filter, currentPage, PageSize);
+            if (request != loadGeneration) return;
+            if (currentPage > 1 && result.Items.Count == 0 && result.TotalCount > 0)
+            {
+                currentPage = Math.Max(1, (result.TotalCount + PageSize - 1) / PageSize);
+                result = await Photos.GetCatalogPageAsync(query, filter, currentPage, PageSize);
+                if (request != loadGeneration) return;
+            }
+            pageData = result;
+        }
+        finally { if (request == loadGeneration) loading = false; }
+    }
+
+    private void ToggleExpansion(int id)
+    {
+        CloseBackgroundPreview();
+        selectedExpansionId = selectedExpansionId == id ? null : id;
+        confirmRemove = false;
+    }
+
+    private async Task Remove(int id) => await Run(async () =>
+    {
+        await Photos.RemoveDefaultAsync(id);
+        confirmRemove = false;
+        message = "Standaardafbeelding verwijderd.";
+    });
+
+    private async Task PreviewBackgroundRemoval(int id)
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        error = false;
+        try
+        {
+            var originalUrl = $"/admin/expansion-photos/default/{id}?v={imageVersion}";
+            var result = await Js.InvokeAsync<BackgroundRemovalResult>("meeplePhotoBackground.remove", originalUrl);
+            if (selectedExpansionId != id) return;
+            if (result.Status == "ok")
+            {
+                backgroundExpansionId = id;
+                backgroundOriginalUrl = originalUrl;
+                backgroundPreviewUrl = result.DataUrl;
+            }
+            else
+                message = result.Status switch
+                {
+                    "no-background" => "Geen egale achtergrond gevonden bij deze foto.",
+                    "too-much" => "Er zou te veel van de afbeelding verdwijnen.",
+                    "too-large" => "De transparante afbeelding is te groot. Kies een kleinere foto.",
+                    _ => throw new InvalidOperationException("Onbekend resultaat van de achtergrondbewerking.")
+                };
+        }
+        catch (Exception)
+        {
+            message = "De achtergrond kon niet worden verwijderd.";
+            error = true;
+        }
+        finally { busy = false; }
+    }
+
+    private void CloseBackgroundPreview()
+    {
+        backgroundPreviewUrl = null;
+        backgroundOriginalUrl = null;
+        backgroundExpansionId = null;
+    }
+
+    private async Task SaveBackgroundRemoval()
+    {
+        if (busy || backgroundExpansionId is not int id || backgroundPreviewUrl is null) return;
+        var preview = backgroundPreviewUrl;
+        await Run(async () =>
+        {
+            const string prefix = "data:image/png;base64,";
+            if (!preview.StartsWith(prefix, StringComparison.Ordinal))
+                throw new ArgumentException("De bewerkte afbeelding is ongeldig.");
+            await Photos.SetDefaultWithoutBackgroundAsync(id, Convert.FromBase64String(preview[prefix.Length..]));
+            CloseBackgroundPreview();
+            message = "Achtergrond van de uitbreidingsfoto verwijderd en opgeslagen.";
+        });
+    }
+
+    private async Task Upload(int id, InputFileChangeEventArgs args) => await Run(async () =>
+    {
+        if (args.File.Size > BoardgamePhotoService.MaxUploadBytes)
+            throw new ArgumentException("Kies een afbeelding van maximaal 25 MB.");
+        var type = args.File.ContentType is "image/png" or "image/webp" ? "image/png" : "image/jpeg";
+        IBrowserFile? resized = null;
+        foreach (var side in new[] { 900, 750, 600, 450 })
+        {
+            var candidate = await args.File.RequestImageFileAsync(type, side, side);
+            if (candidate.Size > BoardgamePhotoService.MaxStoredBytes) continue;
+            resized = candidate;
+            break;
+        }
+        if (resized is null) throw new ArgumentException("De afbeelding is na verkleinen nog te groot.");
+        await using var stream = resized.OpenReadStream(BoardgamePhotoService.MaxStoredBytes);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        await Photos.SetDefaultAsync(id, buffer.ToArray());
+        message = "Standaardafbeelding opgeslagen.";
+    });
+
+    private async Task Run(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        error = false;
+        try { await action(); await LoadPage(); imageVersion++; }
+        catch (Exception ex) { message = ex is ArgumentException ? ex.Message : "Bewerking mislukt."; error = true; }
+        finally { busy = false; }
+    }
+
+    private sealed record BackgroundRemovalResult(string Status, string? DataUrl);
+}

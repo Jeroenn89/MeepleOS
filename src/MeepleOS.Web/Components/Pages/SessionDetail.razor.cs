@@ -15,6 +15,7 @@ public partial class SessionDetail
     }
     GameSessionResult? session;
     private string? photoUrl;
+    private HashSet<int> expansionPhotoIds = [];
     private bool editingNotes;
     private bool savingNotes;
     private string noteDraft = "";
@@ -36,6 +37,8 @@ public partial class SessionDetail
         session = await Sessions.GetByIdAsync(Id);
         photoUrl = session is not null && await Photos.HasEffectiveAsync(session.BoardGameId)
             ? $"/games/cover/{session.BoardGameId}" : null;
+        expansionPhotoIds = session is not null && session.Expansions.Count > 0
+            ? await ExpansionPhotos.GetAvailableIdsAsync() : [];
         editingNotes = false;
         noteDraft = session?.Notes ?? "";
         noteError = null;
@@ -128,6 +131,8 @@ public partial class SessionDetail
         try
         {
             session = await Sessions.UpdateExpansionsAsync(session.Id, expansionIds);
+            expansionPhotoIds = session.Expansions.Count > 0
+                ? await ExpansionPhotos.GetAvailableIdsAsync() : [];
             selectedExpansionIds = session.Expansions.Select(x => x.Id).ToHashSet();
             editingExpansions = false;
         }

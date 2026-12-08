@@ -13,6 +13,7 @@ public interface IGameSessionRepository
         IReadOnlyCollection<int> expansionIds);
     Task<List<GameSessionResult>> GetAllAsync(int? boardGameId, int? playerId, DateOnly? from, DateOnly? to);
     Task<Dictionary<int, int>> GetPlayCountsByBoardgameAsync();
+    Task<Dictionary<int, int>> GetUseCountsByExpansionAsync();
     Task<List<DashboardPlayResult>> GetDashboardPlaysAsync();
     Task<List<GameSessionResult>> GetRecentAsync(int count);
     Task<GameSessionResult?> GetByIdAsync(int id);

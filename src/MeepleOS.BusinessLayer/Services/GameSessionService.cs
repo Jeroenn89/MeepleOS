@@ -45,6 +45,9 @@ public sealed class GameSessionService(IGameSessionRepository sessions)
     public Task<Dictionary<int, int>> GetPlayCountsByBoardgameAsync()
         => sessions.GetPlayCountsByBoardgameAsync();
 
+    public Task<Dictionary<int, int>> GetUseCountsByExpansionAsync()
+        => sessions.GetUseCountsByExpansionAsync();
+
     public Task<List<DashboardPlayResult>> GetDashboardPlaysAsync()
         => sessions.GetDashboardPlaysAsync();
 

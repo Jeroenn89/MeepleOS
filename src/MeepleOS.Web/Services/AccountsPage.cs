@@ -83,11 +83,12 @@ internal static class AccountsPage
                   <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
                 </svg>
                 <a class="admin-back" href="/">← &nbsp;Terug naar MeepleOS</a>
-                <div class="admin-title"><span class="admin-title-icon" aria-hidden="true"><img src="/meeple-background-icon.png" width="56" height="56" alt=""></span><div><h1>Admin</h1><p>Beheer accounts, activiteiten en standaardafbeeldingen.</p></div></div>
+                <div class="admin-title"><span class="admin-title-icon" aria-hidden="true"><img src="/meeple-background-icon.png" width="56" height="56" alt=""></span><div><h1>Admin</h1><p>Beheer accounts, activiteiten, bordspelfoto's en uitbreidingsfoto's.</p></div></div>
                 <nav class="admin-tabs" aria-label="Admin-onderdelen">
                   <a class="{{userTab}}" href="/admin" {{(!showActivity ? "aria-current=\"page\"" : "")}}><svg aria-hidden="true"><use href="#icon-users"/></svg> Gebruikersbeheer</a>
                   <a class="{{logTab}}" href="/admin?tab=activity" {{(showActivity ? "aria-current=\"page\"" : "")}}><svg aria-hidden="true"><use href="#icon-log"/></svg> MCP-activiteitenlog</a>
-                  <a href="/admin/photos">Standaardafbeeldingen</a>
+                  <a href="/admin/photos">Bordspelfoto's</a>
+                  <a href="/admin/expansion-photos">Uitbreidingsfoto's</a>
                 </nav>
                 {{message}}
                 {{content}}

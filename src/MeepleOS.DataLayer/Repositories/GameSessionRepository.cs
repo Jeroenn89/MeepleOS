@@ -143,6 +143,17 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .ToDictionaryAsync(row => row.BoardGameId, row => row.Count);
     }
 
+    public async Task<Dictionary<int, int>> GetUseCountsByExpansionAsync()
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.GameSessionExpansions.AsNoTracking()
+            .Where(x => AccessibleSessions(db, accountId).Any(session => session.Id == x.GameSessionId))
+            .GroupBy(x => x.GameExpansionId)
+            .Select(group => new { ExpansionId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(x => x.ExpansionId, x => x.Count);
+    }
+
     public async Task<List<DashboardPlayResult>> GetDashboardPlaysAsync()
     {
         var accountId = await account.GetAccountIdAsync();

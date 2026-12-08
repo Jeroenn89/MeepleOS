@@ -8,8 +8,31 @@ using Microsoft.EntityFrameworkCore;
 using StbImageSharp;
 
 var path = Path.Combine(Path.GetTempPath(), $"meepleos-webflows-{Guid.NewGuid():N}.db");
+var migrationPath = Path.Combine(Path.GetTempPath(), $"meepleos-expansion-ownership-{Guid.NewGuid():N}.db");
 try
 {
+    var migrationOptions = new DbContextOptionsBuilder<MeepleDbContext>()
+        .UseSqlite($"Data Source={migrationPath}").Options;
+    await using (var db = new MeepleDbContext(migrationOptions))
+    {
+        await db.Database.MigrateAsync("20261208080000_AddAccountExpansionPhotos");
+        db.Users.AddRange(new MeepleUser { Id = "owned-account", UserName = "owned" },
+            new MeepleUser { Id = "other-account", UserName = "other" });
+        var oldGame = new Boardgame { Name = "Bestaand spel", MinPlayers = 2, EstimatedMinutes = 30 };
+        db.Boardgames.Add(oldGame);
+        db.GameExpansions.Add(new GameExpansion
+        {
+            BoardGame = oldGame, Name = "Bestaande uitbreiding", NormalizedName = "BESTAANDE UITBREIDING"
+        });
+        db.AccountBoardgames.AddRange(
+            new AccountBoardgame { AccountId = "owned-account", BoardGame = oldGame, IsOwned = true },
+            new AccountBoardgame { AccountId = "other-account", BoardGame = oldGame, IsOwned = false });
+        await db.SaveChangesAsync();
+        await db.Database.MigrateAsync();
+        var ownership = await db.AccountExpansions.OrderBy(x => x.AccountId).ToListAsync();
+        Check(ownership.Count == 2 && !ownership[0].IsOwned && ownership[1].IsOwned,
+            "migratie neemt bestaande bezitstatus per account van het basisspel over");
+    }
     var coverPixels = new byte[100 * 100 * 4];
     for (var y = 35; y < 65; y++)
     for (var x = 35; x < 65; x++)
@@ -71,6 +94,29 @@ try
         .SearchAsync("Codenames", CancellationToken.None);
     Check(topLevelImages.Single().SourceUrl == topLevelImages.Single().ImageUrl,
         "afbeelding met herkenbare titel uit algemene zoekresultaten krijgt eigen bronlink");
+    var expansionSearchHandler = new TestPhotoSearchHandler("""
+        {"results":[
+            {"title":"Catan Seafarers expansion box","url":"https://example.com/catan-seafarers",
+             "images":[{"url":"https://example.com/catan-seafarers-box.jpg"},
+                       {"url":"https://example.com/catan-box.jpg","description":"Catan base game box"}]},
+            {"title":"Catan board game","url":"https://example.com/catan",
+             "images":[{"url":"https://example.com/catan-seafarers-alt-box.jpg"}]}
+        ]}
+        """);
+    var expansionImages = await new BoardgamePhotoSearchWorker(null!,
+        new TestHttpClientFactory(new HttpClient(expansionSearchHandler)),
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchWorker>.Instance)
+        .SearchExpansionAsync("Catan", "Seafarers", CancellationToken.None);
+    Check(expansionImages.Count == 1 && expansionImages[0].ImageUrl.EndsWith("catan-seafarers-box.jpg")
+        && expansionSearchHandler.LastRequestBody?.Contains("Catan Seafarers board game expansion") == true,
+        "uitbreidingszoekopdracht bevat basisspel en uitbreiding; alleen de passende doos blijft over");
+    var prefixedExpansionImages = await new BoardgamePhotoSearchWorker(null!,
+        new TestHttpClientFactory(new HttpClient(expansionSearchHandler)),
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchWorker>.Instance)
+        .SearchExpansionAsync("Catan", "Catan: Seafarers", CancellationToken.None);
+    Check(prefixedExpansionImages.Count == 1 &&
+        expansionSearchHandler.LastRequestBody?.Contains("Catan Seafarers board game expansion") == true,
+        "spelnaam wordt niet dubbel in de uitbreidingszoekopdracht geplaatst");
     var flatBackground = BoardgameCoverCandidateFilter.HasPlainBackground(
         File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "box-flat.png")));
     var tableBackground = BoardgameCoverCandidateFilter.HasPlainBackground(
@@ -105,8 +151,25 @@ try
     Check((await players.GetAllAsync()).Take(2).Select(player => player.Name).SequenceEqual(["ada", "Bert"]), "spelers alfabetisch ongeacht hoofdletters");
     Check((await players.UpdateAsync(lowercasePlayer.Id, "bram")).Name == "Bram", "gewijzigde spelersnaam met hoofdletter opgeslagen");
     var expansion = await expansions.AddAsync(game.Id, "Testuitbreiding");
+    await using (var db = await factory.CreateDbContextAsync())
+    {
+        db.ExpansionPhotoSearches.Add(new ExpansionPhotoSearch
+        {
+            AccountId = "test-account", ExpansionId = expansion.Id
+        });
+        await db.SaveChangesAsync();
+        Check(await db.ExpansionPhotoSearches.AnyAsync(x => x.ExpansionId == expansion.Id),
+            "uitbreidingsfotozoekopdrachten worden na migratie opgeslagen");
+    }
     var date = new DateOnly(2026, 11, 11);
     var session = await sessions.RecordAsync(game.Id, date, [new(pallas.Id, 30, 2), new(jeroen.Id, 42, 1)], [jeroen.Id], "Test", [expansion.Id]);
+    Check((await expansions.GetAllAsync()).Single().IsOwned, "nieuwe uitbreiding staat in de eigen collectie");
+    Check(!(await expansions.RemoveFromCollectionAsync(expansion.Id)).IsOwned
+        && !(await expansions.GetAllAsync()).Single().IsOwned
+        && (await sessions.GetByIdAsync(session.Id))!.Expansions.Single().Id == expansion.Id,
+        "uitbreiding buiten de collectie blijft zichtbaar en gekoppeld aan potjes");
+    Check((await expansions.AddToCollectionAsync(expansion.Id)).IsOwned,
+        "uitbreiding kan opnieuw aan de collectie worden toegevoegd");
     Check((await sessions.GetPlayCountsByBoardgameAsync()).GetValueOrDefault(game.Id) == 1,
         "spelbeurten per bordspel worden in de database geteld");
     Check((await sessions.GetByIdAsync(session.Id))?.Players.Count == 2,
@@ -214,6 +277,13 @@ try
     var roanSessions = new GameSessionService(new GameSessionRepository(factory, roanContext));
     var roanPlayers = new PlayerService(new PlayerRepository(factory, roanContext));
     var roanGames = new BoardgameService(new BoardgameRepository(factory, roanContext));
+    var roanExpansions = new GameExpansionService(new GameExpansionRepository(factory, roanContext),
+        new BoardgameRepository(factory, roanContext));
+    Check(!(await roanExpansions.GetAllAsync()).Single().IsOwned
+        && (await roanExpansions.AddToCollectionAsync(expansion.Id)).IsOwned
+        && (await expansions.GetAllAsync()).Single().IsOwned,
+        "bezit van uitbreidingen is per account gescheiden");
+    await roanExpansions.RemoveFromCollectionAsync(expansion.Id);
     Check((await roanGames.GetAllAsync()).Single().Id == game.Id && !(await roanGames.GetAllAsync()).Single().IsOwned,
         "gespeeld bordspel is zichtbaar zonder bezit");
     Check((await roanGames.GetCollectionAsync()).Count == 0, "gespeeld bordspel staat niet in eigen collectie of spelrad");
@@ -306,7 +376,55 @@ try
         && await myGamePhotos.GetAsync(game.Id) is null
         && await roanGamePhotos.GetAsync(game.Id) is not null
         && (await mySearch.GetItemsAsync()).Single().Status == "with-photo",
-        "extern voorstel wordt standaardfoto zonder eigen foto's te overschrijven");    await using (var db = await factory.CreateDbContextAsync())
+        "extern voorstel wordt standaardfoto zonder eigen foto's te overschrijven");
+    var expansionPhotos = new ExpansionPhotoService(factory, account, defaults);
+    var expansionSearch = new ExpansionPhotoSearchService(factory, account, defaults, expansionPhotos);
+    var roanExpansionSearch = new ExpansionPhotoSearchService(factory, roanContext, roanDefaults,
+        new ExpansionPhotoService(factory, roanContext, roanDefaults));
+    Check((await expansionSearch.GetItemsAsync()).Single(x => x.TargetId == expansion.Id).Status == "pending",
+        "beheerder ziet de uitbreidingszoektaak");
+    var deniedExpansionSearch = false;
+    try { await roanExpansionSearch.QueueMissingAsync(); }
+    catch (UnauthorizedAccessException) { deniedExpansionSearch = true; }
+    Check(deniedExpansionSearch, "gewone speler kan geen uitbreidingsfoto's via Tavily zoeken");
+    long expansionCandidateId;
+    await using (var db = await factory.CreateDbContextAsync())
+    {
+        (await db.ExpansionPhotoSearches.SingleAsync(x => x.ExpansionId == expansion.Id)).Status = "suggested";
+        var candidate = new ExpansionPhotoCandidate
+        {
+            AccountId = "test-account", ExpansionId = expansion.Id,
+            SourceUrl = "https://example.com/expansion", Image = myCover, ContentType = "image/jpeg"
+        };
+        db.ExpansionPhotoCandidates.Add(candidate);
+        await db.SaveChangesAsync();
+        expansionCandidateId = candidate.Id;
+    }
+    Check((await expansionSearch.GetItemsAsync()).Single(x => x.TargetId == expansion.Id)
+        .Candidates.Single().Id == expansionCandidateId,
+        "beheerder ziet het bewaarde uitbreidingsvoorstel");
+    await expansionSearch.ApplyAsync(expansion.Id, expansionCandidateId);
+    var roanExpansionPhotos = new ExpansionPhotoService(factory, roanContext, roanDefaults);
+    Check((await expansionSearch.GetItemsAsync()).Single(x => x.TargetId == expansion.Id).Status == "with-photo"
+        && await expansionPhotos.GetStateAsync(expansion.Id) == new ExpansionPhotoState(false, true)
+        && await roanExpansionPhotos.GetStateAsync(expansion.Id) == new ExpansionPhotoState(false, true)
+        && (await expansionPhotos.GetAvailableIdsAsync()).Contains(expansion.Id),
+        "gekozen Tavily-voorstel wordt een gedeelde standaardfoto zonder eigen foto");
+    await expansionPhotos.SetOwnAsync(expansion.Id, roanCover);
+    Check(await expansionPhotos.GetStateAsync(expansion.Id) == new ExpansionPhotoState(true, true)
+        && await roanExpansionPhotos.GetStateAsync(expansion.Id) == new ExpansionPhotoState(false, true)
+        && (await expansionPhotos.GetCatalogPageAsync(null, "ready", 1)).Items.Single(x => x.Id == expansion.Id).HasPhoto,
+        "persoonlijke uitbreidingsfoto overschrijft de standaardfoto niet");
+    await expansionPhotos.SetOwnWithoutBackgroundAsync(expansion.Id, transparentDisplaySource);
+    await using (var db = await factory.CreateDbContextAsync())
+        Check((await db.AccountExpansionPhotos.SingleAsync(x => x.AccountId == "test-account"
+                && x.ExpansionId == expansion.Id)).Photo.SequenceEqual(croppedCover!)
+            && (await db.GameExpansions.SingleAsync(x => x.Id == expansion.Id)).Photo!.SequenceEqual(myCover),
+            "gum bewerkt alleen de eigen uitbreidingsfoto en bewaart de standaardfoto");
+    await expansionPhotos.RemoveOwnAsync(expansion.Id);
+    Check(await expansionPhotos.GetStateAsync(expansion.Id) == new ExpansionPhotoState(false, true),
+        "na verwijderen van de eigen foto blijft de standaardfoto beschikbaar");
+    await using (var db = await factory.CreateDbContextAsync())
     {
         db.Users.Add(new MeepleUser { Id = "unrelated-account", UserName = "unrelated" });
         await db.SaveChangesAsync();
@@ -466,7 +584,13 @@ try
     await roanGames.DeleteAsync(catalogOnly.Id);
     Console.WriteLine("WebFlows: toevoegen, lezen, filteren, profielen, wijzigen en verwijderen geslaagd; alleen tijdelijke database.");
 }
-finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); foreach (var suffix in new[] { "", "-wal", "-shm" }) if (File.Exists(path + suffix)) File.Delete(path + suffix); }
+finally
+{
+    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+    foreach (var file in new[] { path, migrationPath })
+    foreach (var suffix in new[] { "", "-wal", "-shm" })
+        if (File.Exists(file + suffix)) File.Delete(file + suffix);
+}
 static void Check(bool condition, string label) { if (!condition) throw new Exception($"Mislukt: {label}"); }
 sealed class TestFactory(DbContextOptions<MeepleDbContext> options) : IDbContextFactory<MeepleDbContext>
 { public MeepleDbContext CreateDbContext() => new(options); }
@@ -476,7 +600,10 @@ sealed class TestHttpClientFactory(HttpClient client) : IHttpClientFactory
 { public HttpClient CreateClient(string name) => client; }
 sealed class TestPhotoSearchHandler(string response) : HttpMessageHandler
 {
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-        { Content = new StringContent(response) });
+    public string? LastRequestBody { get; private set; }
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        LastRequestBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(response) };
+    }
 }

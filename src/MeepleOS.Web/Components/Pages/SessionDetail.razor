@@ -3,6 +3,7 @@
 @inject GameExpansionService Expansions
 @inject PlayerService Players
 @inject BoardgamePhotoService Photos
+@inject ExpansionPhotoService ExpansionPhotos
 <PageTitle>@(session?.BoardGameName ?? "Potje") · MeepleOS</PageTitle>
 @if (session is null)
 {
@@ -142,7 +143,25 @@ else
             }
             else
             {
-                <p class="profile-muted">@(session.Expansions.Count == 0 ? "Geen uitbreidingen gebruikt." : string.Join(", ", session.Expansions.Select(expansion => expansion.Name)))</p>
+                @if (session.Expansions.Count == 0)
+                {
+                    <p class="profile-muted">Geen uitbreidingen gebruikt.</p>
+                }
+                else
+                {
+                    <div class="session-detail-expansions">
+                        @foreach (var expansion in session.Expansions)
+                        {
+                            <a class="session-detail-expansion" href="/expansions/@expansion.Id">
+                                @if (expansionPhotoIds.Contains(expansion.Id))
+                                {
+                                    <img src="/expansions/cover/@expansion.Id" alt="" loading="lazy" decoding="async" />
+                                }
+                                <span>@expansion.Name</span>
+                            </a>
+                        }
+                    </div>
+                }
                 @if (expansionError is not null)
                 {
                     <p class="session-note-error" role="alert">@expansionError</p>

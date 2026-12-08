@@ -1,0 +1,271 @@
+@page "/expansions/{Id:int}"
+@using Microsoft.AspNetCore.Components.Forms
+@inject GameExpansionService Expansions
+@inject GameSessionService Sessions
+@inject ExpansionPhotoService Photos
+@inject IJSRuntime Js
+
+<PageTitle>@(expansion?.Name ?? "Uitbreiding") · MeepleOS</PageTitle>
+@if (expansion is null)
+{
+    <div class="profile-not-found card"><h1>Uitbreiding niet gevonden</h1><a href="/expansions">Terug naar uitbreidingen →</a></div>
+}
+else
+{
+    <a class="profile-back" href="/expansions">← Alle uitbreidingen</a>
+    <header class="profile-hero game-profile-hero">
+        <div class="game-profile-intro @(hasPhoto ? "has-cover" : "")">
+            @if (hasPhoto)
+            {
+                <PhotoLightbox Source="@PhotoUrl" Title="@($"Omslag van {expansion.Name}")" ButtonClass="game-profile-cover"><img src="@PhotoUrl" alt="" /></PhotoLightbox>
+            }
+            <div class="game-profile-copy">
+                <div class="game-profile-heading"><span class="profile-eyebrow">Uitbreidingsprofiel</span><div class="game-profile-title"><h1>@expansion.Name</h1><span class="ownership-tag @(expansion.IsOwned ? "ownership-tag-hidden" : "")">Niet in bezit</span></div></div>
+                <div class="game-profile-facts"><span>Voor <a href="/games/@expansion.BoardGameId">@expansion.BoardGameName</a></span></div>
+                @if (!string.IsNullOrWhiteSpace(expansion.Description)) { <p>@expansion.Description</p> }
+            </div>
+        </div>
+        <div class="game-profile-actions">
+            <CollectionOwnershipSwitch IsOwned="@expansion.IsOwned" Busy="@updatingCollection" OnToggle="ToggleCollection" />
+            <a class="button secondary" href="/manage?boardGameId=@expansion.BoardGameId">Potje invoeren</a>
+            <a class="button secondary" href="/manage?expansionId=@Id">Uitbreiding bewerken</a>
+        </div>
+    </header>
+    @if (collectionError is not null) { <p role="alert">@collectionError</p> }
+        <div class="game-photo-toolbar" aria-label="Uitbreidingsafbeelding beheren">
+            <span class="profile-muted">@(photoState.HasOwnPhoto ? "Getoonde foto: eigen foto" : photoState.HasDefaultPhoto ? "Getoonde foto: standaardfoto" : "Geen foto ingesteld")</span>
+            <InputFile id="expansion-photo-upload" @key="photoInputVersion" class="visually-hidden game-photo-input" OnChange="UploadPhoto" accept="image/png,image/jpeg,image/webp" disabled="@photoBusy" />
+            <label class="game-photo-action" for="expansion-photo-upload">@(photoState.HasOwnPhoto ? "Eigen afbeelding wijzigen" : "Eigen afbeelding toevoegen")</label>
+            @if (photoState.HasOwnPhoto)
+            {
+                <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="() => confirmDelete = true">@(photoState.HasDefaultPhoto ? "Standaardafbeelding gebruiken" : "Eigen afbeelding verwijderen")</button>
+                <button type="button" class="game-photo-background-action" aria-label="Egale achtergrond verwijderen" title="Egale achtergrond verwijderen"
+                        disabled="@photoBusy" @onclick="PreviewBackgroundRemoval">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 16.5 12.8 6.7a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10.5 20H6.5L3 16.5Z" />
+                        <path d="m7.5 12 5 5M10.5 20H21" />
+                    </svg>
+                </button>
+            }
+        </div>
+        @if (photoMessage is not null) { <p class="@(photoError ? "error" : "notice")" role="status">@photoMessage</p> }
+        @if (confirmDelete)
+        {
+            <div class="manage-dialog-backdrop" @onclick="() => confirmDelete = false"><div class="manage-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="expansion-photo-delete-title" @onclick:stopPropagation="true">
+                <h2 id="expansion-photo-delete-title">Eigen afbeelding verwijderen?</h2>
+                <p>Je eigen afbeelding van <strong>@expansion.Name</strong> wordt verwijderd. @(photoState.HasDefaultPhoto ? "Daarna verschijnt de standaardafbeelding." : "Er is geen standaardafbeelding beschikbaar.")</p>
+                <div class="manage-dialog-actions"><button type="button" class="secondary" @onclick="() => confirmDelete = false">Annuleren</button><button type="button" class="danger" disabled="@photoBusy" @onclick="RemovePhoto">Ja, verwijderen</button></div>
+            </div></div>
+        }
+        @if (backgroundPreviewUrl is not null)
+        {
+            <div class="game-background-overlay" @onclick="CloseBackgroundPreview">
+                <section class="game-background-dialog" role="dialog" aria-modal="true" aria-labelledby="expansion-background-title" @onclick:stopPropagation>
+                    <h2 id="expansion-background-title">Egale achtergrond verwijderen</h2>
+                    <p>Controleer of de doos helemaal zichtbaar blijft.</p>
+                    <div class="game-background-comparison">
+                        <div><strong>Origineel</strong><div class="game-background-image"><img src="@PhotoUrl" alt="Originele omslag" /></div></div>
+                        <div><strong>Zonder achtergrond</strong><div class="game-background-image"><img src="@backgroundPreviewUrl" alt="Bewerkte omslag met transparante achtergrond" /></div></div>
+                    </div>
+                    <div class="game-background-actions">
+                        <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="CloseBackgroundPreview">Annuleren</button>
+                        <button type="button" class="button" disabled="@photoBusy" @onclick="SaveBackgroundRemoval">Bewaren</button>
+                    </div>
+                </section>
+            </div>
+        }
+    <section class="profile-metrics game-profile-metrics" aria-label="Uitbreidingscijfers">
+        <div class="card profile-metric"><span>Gebruikte potjes</span><strong>@history.Count</strong></div>
+        <div class="card profile-metric"><span>Laatst gebruikt</span><strong class="profile-date-value">@(history.Count == 0 ? "—" : history[0].PlayedAt.ToString("dd-MM-yyyy"))</strong></div>
+        <div class="card profile-metric"><span>Verschillende spelers</span><strong>@history.SelectMany(x => x.Players).Select(x => x.PlayerId).Distinct().Count()</strong></div>
+    </section>
+    <div class="profile-grid">
+        <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Speeltrend</h2><p>Potjes per maand met deze uitbreiding</p></div></div><BarChart Items="trend" /></section>
+        <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Vaste spelers</h2><p>Wie deze uitbreiding het vaakst speelt</p></div></div><BarChart Items="participants" /></section>
+        <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Overwinningen</h2><p>Winnaars van potjes met deze uitbreiding</p></div></div><BarChart Items="winners" /></section>
+        <section class="card profile-panel profile-panel-wide">
+            <div class="profile-panel-heading"><div><h2>Recente potjes</h2><p>De laatste 8 keer met deze uitbreiding</p></div><a href="/sessions">Alle potjes →</a></div>
+            @if (history.Count == 0) { <p class="profile-muted">Deze uitbreiding is nog niet gebruikt in een potje.</p> }
+            else
+            {
+                <div class="profile-record-list game-profile-sessions">
+                    @foreach (var session in history.Take(8))
+                    {
+                        var winners = session.Players.Where(x => x.IsWinner).Select(x => x.PlayerName);
+                        <a href="/sessions/@session.Id"><span class="profile-record-main"><strong>@session.PlayedAt.ToString("dd-MM-yyyy") <SessionNoteIndicator Notes="@session.Notes" /> <SessionScoreIndicator Players="@session.Players" /></strong><small>@string.Join(", ", session.Players.Select(x => x.PlayerName))</small></span><span class="game-profile-session-win">Winnaar(s): @string.Join(", ", winners)</span><span class="profile-record-arrow" aria-hidden="true">→</span></a>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [Inject] private ILogger<ExpansionProfile> Logger { get; set; } = null!;
+    private GameExpansionResult? expansion;
+    private List<GameSessionResult> history = [];
+    private List<ChartItem> trend = [];
+    private List<ChartItem> participants = [];
+    private List<ChartItem> winners = [];
+    private ExpansionPhotoState photoState = new(false, false);
+    private bool hasPhoto => photoState.HasOwnPhoto || photoState.HasDefaultPhoto;
+    private bool photoBusy;
+    private bool updatingCollection;
+    private string? collectionError;
+    private bool confirmDelete;
+    private bool photoError;
+    private string? photoMessage;
+    private string? backgroundPreviewUrl;
+    private int photoInputVersion;
+    private string PhotoUrl => $"/expansions/cover/{Id}?v={photoInputVersion}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        expansion = (await Expansions.GetAllAsync()).FirstOrDefault(x => x.Id == Id);
+        if (expansion is null) return;
+        photoState = await Photos.GetStateAsync(Id);
+        backgroundPreviewUrl = null;
+        history = (await Sessions.GetAllAsync(boardGameId: expansion.BoardGameId))
+            .Where(x => x.Expansions.Any(e => e.Id == Id))
+            .OrderByDescending(x => x.PlayedAt).ThenByDescending(x => x.Id).ToList();
+        trend = history.GroupBy(x => x.PlayedAt.ToString("yyyy-MM"))
+            .OrderBy(x => x.Key).Select(x => new ChartItem(x.Key, x.Count())).ToList();
+        participants = history.SelectMany(x => x.Players).GroupBy(x => x.PlayerName)
+            .OrderByDescending(x => x.Count()).Take(10).Select(x => new ChartItem(x.Key, x.Count())).ToList();
+        winners = history.SelectMany(x => x.Players).Where(x => x.IsWinner).GroupBy(x => x.PlayerName)
+            .OrderByDescending(x => x.Count()).Take(10).Select(x => new ChartItem(x.Key, x.Count())).ToList();
+    }
+
+    private async Task ToggleCollection()
+    {
+        if (expansion is null || updatingCollection) return;
+        updatingCollection = true;
+        collectionError = null;
+        try
+        {
+            expansion = expansion.IsOwned
+                ? await Expansions.RemoveFromCollectionAsync(Id)
+                : await Expansions.AddToCollectionAsync(Id);
+        }
+        catch (Exception) { collectionError = "Bijwerken van je collectie is niet gelukt."; }
+        finally { updatingCollection = false; }
+    }
+
+    private async Task UploadPhoto(InputFileChangeEventArgs args)
+    {
+        if (photoBusy) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            if (args.File.Size > BoardgamePhotoService.MaxUploadBytes)
+                throw new ArgumentException("Kies een afbeelding van maximaal 25 MB.");
+            var type = args.File.ContentType is "image/png" or "image/webp" ? "image/png" : "image/jpeg";
+            IBrowserFile? resized = null;
+            foreach (var side in new[] { 900, 750, 600, 450 })
+            {
+                var candidate = await args.File.RequestImageFileAsync(type, side, side);
+                if (candidate.Size > BoardgamePhotoService.MaxStoredBytes) continue;
+                resized = candidate;
+                break;
+            }
+            if (resized is null) throw new ArgumentException("De verwerkte afbeelding is te groot.");
+            await using var stream = resized.OpenReadStream(BoardgamePhotoService.MaxStoredBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            await Photos.SetOwnAsync(Id, buffer.ToArray());
+            photoState = photoState with { HasOwnPhoto = true };
+            backgroundPreviewUrl = null;
+            photoMessage = "Foto opgeslagen.";
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Uitbreidingsfoto opslaan mislukt voor {ExpansionId}", Id);
+            photoMessage = ex is ArgumentException ? ex.Message : "De afbeelding kon niet worden verwerkt.";
+            photoError = true;
+        }
+        finally { photoBusy = false; photoInputVersion++; }
+    }
+
+    private async Task RemovePhoto()
+    {
+        if (photoBusy) return;
+        photoBusy = true;
+        try
+        {
+            await Photos.RemoveOwnAsync(Id);
+            photoState = photoState with { HasOwnPhoto = false };
+            backgroundPreviewUrl = null;
+            confirmDelete = false;
+            photoMessage = photoState.HasDefaultPhoto ? "Standaardafbeelding hersteld." : "Eigen afbeelding verwijderd.";
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Uitbreidingsfoto verwijderen mislukt voor {ExpansionId}", Id);
+            photoMessage = "Foto verwijderen is niet gelukt.";
+            photoError = true;
+        }
+        finally { photoBusy = false; photoInputVersion++; }
+    }
+
+    private async Task PreviewBackgroundRemoval()
+    {
+        if (photoBusy || !photoState.HasOwnPhoto) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            var result = await Js.InvokeAsync<BackgroundRemovalResult>("meeplePhotoBackground.remove", PhotoUrl);
+            backgroundPreviewUrl = result.Status == "ok" ? result.DataUrl : null;
+            photoMessage = result.Status switch
+            {
+                "ok" => null,
+                "no-background" => "Geen egale achtergrond gevonden bij deze foto.",
+                "too-much" => "Er zou te veel van de afbeelding verdwijnen.",
+                "too-large" => "De transparante afbeelding is te groot. Kies een kleinere foto.",
+                _ => throw new InvalidOperationException("Onbekend resultaat van de achtergrondbewerking.")
+            };
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Achtergrondbewerking mislukt voor uitbreiding {ExpansionId}", Id);
+            photoMessage = "De achtergrond kon niet worden verwijderd.";
+            photoError = true;
+        }
+        finally { photoBusy = false; }
+    }
+
+    private void CloseBackgroundPreview() => backgroundPreviewUrl = null;
+
+    private async Task SaveBackgroundRemoval()
+    {
+        if (photoBusy || backgroundPreviewUrl is null) return;
+        photoBusy = true;
+        photoMessage = null;
+        try
+        {
+            const string prefix = "data:image/png;base64,";
+            if (!backgroundPreviewUrl.StartsWith(prefix, StringComparison.Ordinal))
+                throw new ArgumentException("De bewerkte afbeelding is ongeldig.");
+            await Photos.SetOwnWithoutBackgroundAsync(Id,
+                Convert.FromBase64String(backgroundPreviewUrl[prefix.Length..]));
+            photoInputVersion++;
+            backgroundPreviewUrl = null;
+            photoMessage = "Achtergrond verwijderd.";
+            photoError = false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Bewerkte uitbreidingsfoto opslaan mislukt voor {ExpansionId}", Id);
+            photoMessage = ex is ArgumentException ? ex.Message : "De bewerkte afbeelding kon niet worden opgeslagen.";
+            photoError = true;
+        }
+        finally { photoBusy = false; }
+    }
+
+    private sealed record BackgroundRemovalResult(string Status, string? DataUrl);
+}

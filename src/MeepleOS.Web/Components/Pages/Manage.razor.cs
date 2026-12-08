@@ -13,6 +13,9 @@ public partial class Manage
     [Parameter, SupplyParameterFromQuery(Name = "boardGameId")]
     public int? NewSessionBoardGameId { get; set; }
 
+    [Parameter, SupplyParameterFromQuery(Name = "expansionId")]
+    public int? SelectedExpansionId { get; set; }
+
     private List<BoardgameResult> games = [];
     private List<GameExpansionResult> expansions = [];
     private List<PlayerResult> players = [];
@@ -157,9 +160,17 @@ public partial class Manage
 
     protected override async Task OnInitializedAsync()
     {
+        if (SelectedExpansionId is > 0)
+            await EnsureSectionDataAsync(1);
         if (SelectedSessionId is > 0 || NewSessionBoardGameId is > 0)
             await EnsureSectionDataAsync(3);
-        if (SelectedSessionId is int selectedId && sessions.Any(session => session.Id == selectedId))
+        if (SelectedExpansionId is int expansionId && expansions.Any(expansion => expansion.Id == expansionId))
+        {
+            editExpansionId = expansionId;
+            LoadExpansion();
+            openSection = 1;
+        }
+        else if (SelectedSessionId is int selectedId && sessions.Any(session => session.Id == selectedId))
         {
             editSessionId = selectedId;
             LoadSession();

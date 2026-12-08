@@ -4,7 +4,7 @@ using MeepleOS.BusinessLayer.Repositories;
 namespace MeepleOS.BusinessLayer.Services;
 
 public sealed record GameExpansionResult(int Id, int BoardGameId, string BoardGameName,
-    string Name, string? Description);
+    string Name, string? Description, bool IsOwned = false);
 
 public sealed class GameExpansionService(IGameExpansionRepository expansions, IBoardgameRepository boardgames)
 {
@@ -24,6 +24,20 @@ public sealed class GameExpansionService(IGameExpansionRepository expansions, IB
         if (boardGameId is < 1)
             throw new ArgumentException("Selecteer een geldig bordspel.", nameof(boardGameId));
         return expansions.GetAllAsync(boardGameId);
+    }
+
+    public async Task<GameExpansionResult> AddToCollectionAsync(int id)
+    {
+        if (id < 1) throw new ArgumentException("Geef een geldig uitbreiding-ID op.", nameof(id));
+        return await expansions.AddToCollectionAsync(id)
+            ?? throw new ArgumentException("De uitbreiding is niet beschikbaar.", nameof(id));
+    }
+
+    public async Task<GameExpansionResult> RemoveFromCollectionAsync(int id)
+    {
+        if (id < 1) throw new ArgumentException("Geef een geldig uitbreiding-ID op.", nameof(id));
+        return await expansions.RemoveFromCollectionAsync(id)
+            ?? throw new ArgumentException("De uitbreiding staat niet in jouw collectie.", nameof(id));
     }
 
     public async Task<GameExpansionResult> UpdateAsync(int id, JsonElement changes)

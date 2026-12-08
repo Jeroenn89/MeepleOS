@@ -1,15 +1,20 @@
 @page "/admin/photos/search"
+@page "/admin/expansion-photos/search"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
 @implements IAsyncDisposable
 @inject BoardgamePhotoSearchService Search
 @inject BoardgameDefaultPhotoService Defaults
+@inject ExpansionPhotoSearchService ExpansionSearch
+@inject NavigationManager Navigation
 
-<PageTitle>Afbeeldingen zoeken · MeepleOS</PageTitle>
-<a class="profile-back" href="/admin/photos">← Standaardafbeeldingen</a>
+<PageTitle>@(isExpansion ? "Uitbreidingsfoto's" : "Bordspelfoto's") zoeken · MeepleOS</PageTitle>
+<a class="profile-back" href="@(isExpansion ? "/admin/expansion-photos" : "/admin/photos")">← @(isExpansion ? "Uitbreidingsfoto's" : "Bordspelfoto's")</a>
 <div class="photo-search-heading">
     <div>
-        <h1>Standaardafbeeldingen zoeken</h1>
-        <p>Zoek naar ontbrekende omslagen in de volledige spelcatalogus. Bekijk eerst de bestaande foto's van spelers bij Standaardafbeeldingen.</p>
+        <h1>@(isExpansion ? "Uitbreidingsfoto's zoeken" : "Standaardafbeeldingen zoeken")</h1>
+        <p>@(isExpansion
+            ? "Zoek naar ontbrekende standaardafbeeldingen van uitbreidingen. De zoekopdracht gebruikt zowel het bordspel als de uitbreiding."
+            : "Zoek naar ontbrekende omslagen in de volledige spelcatalogus. Bekijk eerst de bestaande foto's van spelers bij Bordspelfoto's.")</p>
     </div>
     <button type="button" class="button" @onclick="Queue" disabled="@(busy || !hasSearchKey)">Zoek ontbrekende afbeeldingen</button>
 </div>
@@ -23,7 +28,7 @@
     var withPhoto = items.Count(x => x.Status == "with-photo");
     var missingPhoto = items.Count - withPhoto;
     <div class="photo-search-summary" role="status">
-        <span>@items.Count spellen</span>
+        <span>@items.Count @(isExpansion ? "uitbreidingen" : "spellen")</span>
         <span>@withPhoto met standaardafbeelding</span>
         <span>@missingPhoto zonder standaardafbeelding</span>
         <span>@items.Count(x => x.Status == "pending") in wachtrij</span>
@@ -35,7 +40,7 @@
     @if (missingPhoto > 0)
     {
         <details class="photo-search-unmatched">
-            <summary>Welke @missingPhoto spellen missen een standaardafbeelding?</summary>
+            <summary>Welke @missingPhoto @(isExpansion ? "uitbreidingen" : "spellen") missen een standaardafbeelding?</summary>
             <ul>
                 @foreach (var item in items.Where(x => x.Status != "with-photo"))
                 {
@@ -56,17 +61,17 @@
         <p class="intro">De taak loopt op de achtergrond. Je kunt deze pagina sluiten; het zoeken gaat verder zolang MeepleOS draait. Als Tavily een limiet meldt, pauzeert de taak tijdelijk.</p>
     }
     <div class="photo-suggestion-list">
-        @foreach (var item in items.Where(x => x.Status != "with-photo" && localSources.Any(source => source.BoardGameId == x.BoardGameId)))
+        @foreach (var item in items.Where(x => !isExpansion && x.Status != "with-photo" && localSources.Any(source => source.BoardGameId == x.TargetId)))
         {
-            <section class="card photo-suggestion" @key="(item.BoardGameId, true)">
+            <section class="card photo-suggestion" @key="(item.TargetId, true)">
                 <div class="photo-suggestion-title"><h2>@item.Name</h2><span>Bestaande foto's van spelers</span></div>
                 <div class="photo-suggestion-options">
-                    @foreach (var source in localSources.Where(source => source.BoardGameId == item.BoardGameId))
+                    @foreach (var source in localSources.Where(source => source.BoardGameId == item.TargetId))
                     {
                         <div class="photo-suggestion-option">
-                            <div class="photo-suggestion-preview"><img src="/admin/photos/source/@item.BoardGameId/@source.AccountId" alt="Foto van @source.AccountName voor @item.Name" loading="lazy" /></div>
+                            <div class="photo-suggestion-preview"><img src="/admin/photos/source/@item.TargetId/@source.AccountId" alt="Foto van @source.AccountName voor @item.Name" loading="lazy" /></div>
                             <span>@source.AccountName</span>
-                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => UseLocal(item.BoardGameId, source.AccountId)">Als standaard gebruiken</button>
+                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => UseLocal(item.TargetId, source.AccountId)">Als standaard gebruiken</button>
                         </div>
                     }
                 </div>
@@ -74,18 +79,18 @@
         }
         @foreach (var item in items.Where(x => x.Status == "suggested"))
         {
-            <section class="card photo-suggestion" @key="item.BoardGameId">
+            <section class="card photo-suggestion" @key="item.TargetId">
                 <div class="photo-suggestion-title">
                     <h2>@item.Name</h2>
-                    <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Dismiss(item.BoardGameId)">Overslaan</button>
+                    <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Dismiss(item.TargetId)">Overslaan</button>
                 </div>
                 <div class="photo-suggestion-options">
                     @foreach (var candidate in item.Candidates)
                     {
                         <div class="photo-suggestion-option">
-                            <div class="photo-suggestion-preview"><img src="/games/photos/preview/@candidate.Id" alt="Mogelijke omslag voor @item.Name" loading="lazy" /></div>
+                            <div class="photo-suggestion-preview"><img src="@(isExpansion ? $"/expansions/photos/preview/{candidate.Id}" : $"/games/photos/preview/{candidate.Id}")" alt="Mogelijke omslag voor @item.Name" loading="lazy" /></div>
                             <a href="@candidate.SourceUrl" target="_blank" rel="noopener noreferrer">Bekijk bron</a>
-                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Apply(item.BoardGameId, candidate.Id)">Gebruik deze</button>
+                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Apply(item.TargetId, candidate.Id)">Gebruik deze</button>
                         </div>
                     }
                 </div>
@@ -95,7 +100,7 @@
     @if (items.Any(x => x.Status is "no-match" or "error" or "dismissed"))
     {
         <details class="photo-search-unmatched">
-            <summary>Spellen zonder voorstel of overgeslagen (@items.Count(x => x.Status is "no-match" or "error" or "dismissed"))</summary>
+            <summary>@(isExpansion ? "Uitbreidingen" : "Spellen") zonder voorstel of overgeslagen (@items.Count(x => x.Status is "no-match" or "error" or "dismissed"))</summary>
             <ul>
                 @foreach (var item in items.Where(x => x.Status is "no-match" or "error" or "dismissed"))
                 {
@@ -109,6 +114,7 @@
 
 @code {
     private List<PhotoSearchItem> items = [];
+    private bool isExpansion;
     private List<AccountPhotoSuggestion> localSources = [];
     private bool busy;
     private bool hasSearchKey;
@@ -116,13 +122,19 @@
     private string? message;
     private readonly CancellationTokenSource refreshCancellation = new();
     private Task? refreshTask;
+    private bool initialized;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
+        var expansionRoute = Navigation.ToBaseRelativePath(Navigation.Uri)
+            .StartsWith("admin/expansion-photos/search", StringComparison.OrdinalIgnoreCase);
+        if (initialized && isExpansion == expansionRoute) return;
+        isExpansion = expansionRoute;
+        initialized = true;
         hasSearchKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TAVILY_API_KEY"));
-        items = await Search.GetItemsAsync();
-        localSources = await Defaults.GetAllSourcesAsync();
-        refreshTask = RefreshLoop();
+        items = await GetItemsAsync();
+        localSources = isExpansion ? [] : await Defaults.GetAllSourcesAsync();
+        if (refreshTask is null) refreshTask = RefreshLoop();
     }
 
     private async Task RefreshLoop()
@@ -134,8 +146,8 @@
             {
                 try
                 {
-                    var updated = await Search.GetItemsAsync();
-                    var updatedSources = await Defaults.GetAllSourcesAsync();
+                    var updated = await GetItemsAsync();
+                    List<AccountPhotoSuggestion> updatedSources = isExpansion ? [] : await Defaults.GetAllSourcesAsync();
                     await InvokeAsync(() => { items = updated; localSources = updatedSources; StateHasChanged(); });
                 }
                 catch (Exception) when (!refreshCancellation.IsCancellationRequested) { }
@@ -150,10 +162,11 @@
         busy = true;
         try
         {
-            var count = await Search.QueueMissingAsync();
-            items = await Search.GetItemsAsync();
-            message = count == 0 ? "Geen nieuwe spellen aan de wachtrij toegevoegd. Eerder mislukte of overgeslagen spellen kun je apart opnieuw zoeken."
-                : $"{count} spellen toegevoegd aan de zoektaak.";
+            var count = isExpansion ? await ExpansionSearch.QueueMissingAsync() : await Search.QueueMissingAsync();
+            items = await GetItemsAsync();
+            var noun = isExpansion ? "uitbreidingen" : "spellen";
+            message = count == 0 ? $"Geen nieuwe {noun} aan de wachtrij toegevoegd. Eerder mislukte of overgeslagen {noun} kun je apart opnieuw zoeken."
+                : $"{count} {noun} toegevoegd aan de zoektaak.";
             isError = false;
         }
         catch (Exception) { message = "De zoektaak kon niet worden gestart."; isError = true; }
@@ -166,8 +179,9 @@
         busy = true;
         try
         {
-            await Search.ApplyAsync(boardGameId, candidateId);
-            items = await Search.GetItemsAsync();
+            if (isExpansion) await ExpansionSearch.ApplyAsync(boardGameId, candidateId);
+            else await Search.ApplyAsync(boardGameId, candidateId);
+            items = await GetItemsAsync();
             message = "Afbeelding toegevoegd.";
             isError = false;
         }
@@ -182,7 +196,7 @@
         try
         {
             await Defaults.CopyFromAccountAsync(boardGameId, accountId);
-            items = await Search.GetItemsAsync();
+            items = await GetItemsAsync();
             message = "Bestaande spelersfoto als standaardafbeelding opgeslagen. De foto van de speler is behouden.";
             isError = false;
         }
@@ -194,7 +208,12 @@
     {
         if (busy) return;
         busy = true;
-        try { await Search.DismissAsync(boardGameId); items = await Search.GetItemsAsync(); }
+        try
+        {
+            if (isExpansion) await ExpansionSearch.DismissAsync(boardGameId);
+            else await Search.DismissAsync(boardGameId);
+            items = await GetItemsAsync();
+        }
         finally { busy = false; }
     }
 
@@ -204,9 +223,9 @@
         busy = true;
         try
         {
-            var count = await Search.RetryUnmatchedAsync();
-            items = await Search.GetItemsAsync();
-            message = $"{count} spellen opnieuw in de wachtrij gezet.";
+            var count = isExpansion ? await ExpansionSearch.RetryUnmatchedAsync() : await Search.RetryUnmatchedAsync();
+            items = await GetItemsAsync();
+            message = $"{count} {(isExpansion ? "uitbreidingen" : "spellen")} opnieuw in de wachtrij gezet.";
             isError = false;
         }
         catch (Exception) { message = "Opnieuw zoeken is niet gelukt."; isError = true; }
@@ -219,4 +238,7 @@
         if (refreshTask is not null) await refreshTask;
         refreshCancellation.Dispose();
     }
+
+    private Task<List<PhotoSearchItem>> GetItemsAsync() =>
+        isExpansion ? ExpansionSearch.GetItemsAsync() : Search.GetItemsAsync();
 }

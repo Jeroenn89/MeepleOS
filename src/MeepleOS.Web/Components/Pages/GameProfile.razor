@@ -41,13 +41,7 @@ else
             </div>
         </div>
         <div class="game-profile-actions">
-            <button type="button" class="ownership-switch @(game.IsOwned ? "is-owned" : "")"
-                    role="switch" aria-checked="@game.IsOwned" aria-label="In mijn collectie"
-                    disabled="@updatingCollection" @onclick="ToggleCollection">
-                <span class="ownership-switch-label">In mijn collectie</span>
-                <span class="ownership-switch-track" aria-hidden="true"><span class="ownership-switch-thumb"></span></span>
-                <span class="ownership-switch-state" aria-hidden="true">@(game.IsOwned ? "Ja" : "Nee")</span>
-            </button>
+            <CollectionOwnershipSwitch IsOwned="@game.IsOwned" Busy="@updatingCollection" OnToggle="ToggleCollection" />
             <a class="button secondary" href="/manage?boardGameId=@game.Id">Potje invoeren</a>
             <a class="button secondary" href="/statistics?gameId=@game.Id">Bekijk statistieken</a>
         </div>
@@ -156,7 +150,7 @@ else
                     @foreach (var expansion in expansions)
                     {
                         var useCount = history.Count(session => session.Expansions.Any(used => used.Id == expansion.Id));
-                        <div><strong>@expansion.Name</strong><span>@useCount keer gebruikt</span></div>
+                        <div><a href="/expansions/@expansion.Id"><strong>@expansion.Name</strong></a><span>@useCount keer gebruikt</span></div>
                     }
                 </div>
             }

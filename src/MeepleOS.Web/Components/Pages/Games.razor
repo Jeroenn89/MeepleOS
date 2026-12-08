@@ -3,8 +3,12 @@
 @inject BoardgameService GameService
 @inject GameSessionService SessionService
 @inject BoardgamePhotoService Photos
-<PageTitle>Bordspellen · MeepleOS</PageTitle>
-<h1>Bordspelcollectie</h1>
+<PageTitle>Collectie · MeepleOS</PageTitle>
+<h1>Collectie</h1>
+<nav class="collection-kind-tabs" aria-label="Collectieonderdelen">
+    <a class="selected" aria-current="page" href="/games">Bordspellen</a>
+    <a href="/expansions">Uitbreidingen</a>
+</nav>
 <div class="filters game-collection-filters">
     <label>
         Zoeken

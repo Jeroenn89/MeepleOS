@@ -21,6 +21,10 @@ public sealed class GameExpansionRepository(IDbContextFactory<MeepleDbContext> d
             BoardGameId = boardGameId, Name = name, NormalizedName = normalizedName, Description = description
         };
         db.GameExpansions.Add(expansion);
+        db.AccountExpansions.Add(new AccountExpansion
+        {
+            AccountId = accountId, Expansion = expansion, IsOwned = true
+        });
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException ex)
         {
@@ -39,7 +43,8 @@ public sealed class GameExpansionRepository(IDbContextFactory<MeepleDbContext> d
         if (boardGameId.HasValue)
             query = query.Where(x => x.BoardGameId == boardGameId.Value);
         return await query.OrderBy(x => x.BoardGame.Name).ThenBy(x => x.Name)
-            .Select(x => new GameExpansionResult(x.Id, x.BoardGameId, x.BoardGame.Name, x.Name, x.Description))
+            .Select(x => new GameExpansionResult(x.Id, x.BoardGameId, x.BoardGame.Name, x.Name, x.Description,
+                db.AccountExpansions.Any(a => a.AccountId == accountId && a.ExpansionId == x.Id && a.IsOwned)))
             .ToListAsync();
     }
 
@@ -48,9 +53,39 @@ public sealed class GameExpansionRepository(IDbContextFactory<MeepleDbContext> d
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.GameExpansions.AsNoTracking().Where(x => x.Id == id &&
-            db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.BoardGameId))
-            .Select(x => new GameExpansionResult(x.Id, x.BoardGameId, x.BoardGame.Name, x.Name, x.Description))
+            (db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.BoardGameId)
+             || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.BoardGameId)))
+            .Select(x => new GameExpansionResult(x.Id, x.BoardGameId, x.BoardGame.Name, x.Name, x.Description,
+                db.AccountExpansions.Any(a => a.AccountId == accountId && a.ExpansionId == x.Id && a.IsOwned)))
             .SingleOrDefaultAsync();
+    }
+
+    public async Task<GameExpansionResult?> AddToCollectionAsync(int id)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var visible = await db.GameExpansions.AnyAsync(x => x.Id == id &&
+            (db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.BoardGameId)
+             || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.BoardGameId)));
+        if (!visible) return null;
+        var row = await db.AccountExpansions.SingleOrDefaultAsync(x => x.AccountId == accountId && x.ExpansionId == id);
+        if (row is null)
+            db.AccountExpansions.Add(new AccountExpansion { AccountId = accountId, ExpansionId = id, IsOwned = true });
+        else row.IsOwned = true;
+        await db.SaveChangesAsync();
+        return await GetByIdAsync(id);
+    }
+
+    public async Task<GameExpansionResult?> RemoveFromCollectionAsync(int id)
+    {
+        var accountId = await account.GetAccountIdAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var row = await db.AccountExpansions.SingleOrDefaultAsync(x => x.AccountId == accountId
+            && x.ExpansionId == id && x.IsOwned);
+        if (row is null) return null;
+        row.IsOwned = false;
+        await db.SaveChangesAsync();
+        return await GetByIdAsync(id);
     }
 
     public async Task<bool> NameExistsAsync(int boardGameId, string normalizedName, int exceptId = 0)

@@ -1,0 +1,197 @@
+@page "/expansions"
+@implements IAsyncDisposable
+@inject GameExpansionService ExpansionService
+@inject GameSessionService SessionService
+@inject ExpansionPhotoService Photos
+@inject IJSRuntime Js
+
+<PageTitle>Uitbreidingen · MeepleOS</PageTitle>
+<h1>Uitbreidingen</h1>
+<nav class="collection-kind-tabs" aria-label="Collectieonderdelen">
+    <a href="/games">Bordspellen</a>
+    <a class="selected" aria-current="page" href="/expansions">Uitbreidingen</a>
+</nav>
+<div class="filters game-collection-filters expansion-collection-filters">
+    <label>Zoeken
+        <input @bind="search" @bind:event="oninput" @bind:after="ResetVisible" placeholder="Naam uitbreiding?" />
+    </label>
+    <label>Bordspel
+        <select @bind="boardGameId" @bind:after="ResetVisible">
+            <option value="0">Alle bordspellen</option>
+            @foreach (var game in expansions.Select(x => new { x.BoardGameId, x.BoardGameName }).Distinct().OrderBy(x => x.BoardGameName))
+            {
+                <option value="@game.BoardGameId">@game.BoardGameName</option>
+            }
+        </select>
+    </label>
+</div>
+<div class="collection-filter-actions">
+    <div class="collection-filter-checkboxes">
+        <label class="collection-visibility-filter"><input type="checkbox" @bind="showNotOwned" @bind:after="ResetVisible" /> Inclusief uitbreidingen buiten mijn collectie</label>
+        <label class="collection-visibility-filter"><input type="checkbox" @bind="onlyPlayed" @bind:after="ResetVisible" /> Alleen gebruikte uitbreidingen</label>
+    </div>
+    <button type="button" class="filter-clear-button" @onclick="ResetFilters">Filters wissen</button>
+</div>
+<div class="collection-view-toolbar" role="group" aria-label="Weergave uitbreidingen">
+    <span>Weergave</span>
+    <button type="button" class="@(viewMode == "grid" ? "selected" : "")" aria-pressed="@(viewMode == "grid")" @onclick="ShowGrid">Met info</button>
+    <button type="button" class="@(viewMode == "names" ? "selected" : "")" aria-pressed="@(viewMode == "names")" @onclick="ShowNames">Namen</button>
+</div>
+@if (!loaded)
+{
+    <p>Laden…</p>
+}
+else
+{
+    var visible = expansions.Where(MatchesFilters).ToList();
+    <div class="game-collection-grid collection-view-@viewMode">
+        @foreach (var expansion in visible.Take(visibleCount))
+        {
+            var count = useCounts.GetValueOrDefault(expansion.Id);
+            var hasPhoto = photoIds.Contains(expansion.Id);
+            <a @key="expansion.Id" class="card game-collection-card @(hasPhoto ? "game-card-has-photo" : "") @(!expansion.IsOwned ? "game-card-not-owned" : "")" href="/expansions/@expansion.Id"
+               aria-label="@($"{expansion.Name}, uitbreiding voor {expansion.BoardGameName}, {(expansion.IsOwned ? "in bezit" : "niet in bezit")}, {count} keer gebruikt")">
+                <div class="game-card-header">
+                    @if (hasPhoto && viewMode != "names")
+                    {
+                        <span class="game-card-cover"><img src="/expansions/cover/@expansion.Id" alt="" loading="lazy" decoding="async" /></span>
+                    }
+                    <h2>@expansion.Name</h2>
+                </div>
+                @if (!expansion.IsOwned) { <span class="ownership-tag">Niet in bezit</span> }
+                <div class="game-collection-details">
+                    <div class="game-collection-facts"><span>Voor @expansion.BoardGameName</span></div>
+                    <div class="game-collection-plays">
+                        @if (count == 0) { <span class="game-collection-unplayed">Nog niet<br />gebruikt</span> }
+                        else { <strong>@count</strong><span>keer gebruikt</span> }
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+    @if (visible.Count > visibleCount)
+    {
+        <div class="game-collection-sentinel" @ref="loadSentinel" aria-hidden="true"></div>
+    }
+    @if (visible.Count == 0) { <p class="empty">Geen uitbreidingen gevonden.</p> }
+}
+<button type="button" class="back-to-top" aria-label="Terug naar boven" title="Terug naar boven" @ref="backToTopButton">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 14 7-7 7 7" /></svg>
+</button>
+
+@code {
+    private const int PageSize = 24;
+    private const int NextPageSize = 12;
+    private List<GameExpansionResult> expansions = [];
+    private Dictionary<int, int> useCounts = [];
+    private HashSet<int> photoIds = [];
+    private bool loaded;
+    private string? search;
+    private int boardGameId;
+    private bool onlyPlayed;
+    private bool showNotOwned = true;
+    private string viewMode = "grid";
+    private int visibleCount = PageSize;
+    private ElementReference loadSentinel;
+    private ElementReference backToTopButton;
+    private DotNetObjectReference<Expansions>? scrollReference;
+    private bool stateRestored;
+    private double restoredScrollY;
+
+    private void ShowGrid() { viewMode = "grid"; ResetVisible(); }
+    private void ShowNames() { viewMode = "names"; ResetVisible(); }
+    private void ResetVisible() => visibleCount = PageSize;
+
+    protected override async Task OnInitializedAsync()
+    {
+        expansions = await ExpansionService.GetAllAsync();
+        photoIds = await Photos.GetAvailableIdsAsync();
+        useCounts = await SessionService.GetUseCountsByExpansionAsync();
+        loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!loaded) return;
+        if (!stateRestored)
+        {
+            stateRestored = true;
+            var saved = await Js.InvokeAsync<CollectionState?>("meepleCollectionScroll.load");
+            if (saved is not null)
+            {
+                search = saved.Search;
+                boardGameId = saved.BoardGameId;
+                onlyPlayed = saved.OnlyPlayed;
+                showNotOwned = saved.ShowNotOwned;
+                viewMode = saved.ViewMode == "names" ? "names" : "grid";
+                visibleCount = Math.Max(PageSize, saved.VisibleCount);
+                restoredScrollY = saved.ScrollY;
+                StateHasChanged();
+                return;
+            }
+        }
+        await Js.InvokeVoidAsync("meepleCollectionScroll.save", new CollectionState
+        {
+            Search = search, BoardGameId = boardGameId, OnlyPlayed = onlyPlayed,
+            ShowNotOwned = showNotOwned,
+            ViewMode = viewMode, VisibleCount = visibleCount
+        });
+        await Js.InvokeVoidAsync("meepleBackToTop.setup", backToTopButton);
+        scrollReference ??= DotNetObjectReference.Create(this);
+        if (expansions.Count(MatchesFilters) > visibleCount)
+            await Js.InvokeVoidAsync("meepleCollectionScroll.observe", loadSentinel, scrollReference);
+        else
+            await Js.InvokeVoidAsync("meepleCollectionScroll.disconnect");
+        if (restoredScrollY > 0)
+        {
+            await Js.InvokeVoidAsync("meepleCollectionScroll.restoreScroll", restoredScrollY);
+            restoredScrollY = 0;
+        }
+    }
+
+    [JSInvokable]
+    public Task LoadMore() => InvokeAsync(() =>
+    {
+        if (expansions.Count(MatchesFilters) <= visibleCount) return;
+        visibleCount += NextPageSize;
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("meepleCollectionScroll.disconnect");
+            await Js.InvokeVoidAsync("meepleBackToTop.disconnect", backToTopButton);
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        scrollReference?.Dispose();
+    }
+
+    private void ResetFilters()
+    {
+        search = null;
+        boardGameId = 0;
+        onlyPlayed = false;
+        showNotOwned = true;
+        ResetVisible();
+    }
+
+    private bool MatchesFilters(GameExpansionResult expansion) =>
+        expansion.Name.Contains(search ?? "", StringComparison.OrdinalIgnoreCase)
+        && (boardGameId == 0 || expansion.BoardGameId == boardGameId)
+        && (showNotOwned || expansion.IsOwned)
+        && (!onlyPlayed || useCounts.GetValueOrDefault(expansion.Id) > 0);
+
+    public sealed class CollectionState
+    {
+        public string? Search { get; set; }
+        public int BoardGameId { get; set; }
+        public bool OnlyPlayed { get; set; }
+        public bool ShowNotOwned { get; set; } = true;
+        public string ViewMode { get; set; } = "grid";
+        public int VisibleCount { get; set; } = PageSize;
+        public double ScrollY { get; set; }
+    }
+}

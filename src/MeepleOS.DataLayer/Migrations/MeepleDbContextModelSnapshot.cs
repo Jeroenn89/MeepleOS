@@ -47,6 +47,28 @@ namespace MeepleOS.DataLayer.Migrations
                     b.ToTable("AccountBoardgames");
                 });
 
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.AccountExpansion", b =>
+                {
+                    b.Property<string>("AccountId").HasColumnType("TEXT");
+                    b.Property<int>("ExpansionId").HasColumnType("INTEGER");
+                    b.Property<bool>("IsOwned").HasColumnType("INTEGER");
+                    b.HasKey("AccountId", "ExpansionId");
+                    b.HasIndex("ExpansionId");
+                    b.ToTable("AccountExpansions");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.AccountExpansionPhoto", b =>
+                {
+                    b.Property<string>("AccountId").HasColumnType("TEXT");
+                    b.Property<int>("ExpansionId").HasColumnType("INTEGER");
+                    b.Property<byte[]>("Photo").IsRequired().HasColumnType("BLOB");
+                    b.Property<string>("PhotoContentType").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("PhotoVersion").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("AccountId", "ExpansionId");
+                    b.HasIndex("ExpansionId");
+                    b.ToTable("AccountExpansionPhotos");
+                });
+
             modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.BoardgamePhotoCandidate", b =>
                 {
                     b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -212,6 +234,34 @@ namespace MeepleOS.DataLayer.Migrations
                     b.ToTable("Boardgames");
                 });
 
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.ExpansionPhotoCandidate", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<string>("AccountId").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ContentType").IsRequired().HasColumnType("TEXT");
+                    b.Property<int>("ExpansionId").HasColumnType("INTEGER");
+                    b.Property<byte[]>("Image").IsRequired().HasColumnType("BLOB");
+                    b.Property<string>("SourceUrl").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("AccountId", "ExpansionId");
+                    b.ToTable("ExpansionPhotoCandidates");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.ExpansionPhotoSearch", b =>
+                {
+                    b.Property<string>("AccountId").HasColumnType("TEXT");
+                    b.Property<int>("ExpansionId").HasColumnType("INTEGER");
+                    b.Property<int>("Attempts").HasColumnType("INTEGER");
+                    b.Property<string>("CandidatesJson").HasColumnType("TEXT");
+                    b.Property<string>("Error").HasColumnType("TEXT");
+                    b.Property<DateTime?>("LastAttemptUtc").HasColumnType("TEXT");
+                    b.Property<string>("Status").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("AccountId", "ExpansionId");
+                    b.HasIndex("ExpansionId");
+                    b.HasIndex("Status", "LastAttemptUtc");
+                    b.ToTable("ExpansionPhotoSearches");
+                });
+
             modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.GameExpansion", b =>
                 {
                     b.Property<int>("Id")
@@ -222,6 +272,15 @@ namespace MeepleOS.DataLayer.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Photo")
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("PhotoContentType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoVersion")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
@@ -557,6 +616,38 @@ namespace MeepleOS.DataLayer.Migrations
                     b.Navigation("BoardGame");
                 });
 
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.AccountExpansion", b =>
+                {
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.MeepleUser", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.GameExpansion", "Expansion")
+                        .WithMany()
+                        .HasForeignKey("ExpansionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Account");
+                    b.Navigation("Expansion");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.AccountExpansionPhoto", b =>
+                {
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.MeepleUser", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.GameExpansion", "Expansion")
+                        .WithMany()
+                        .HasForeignKey("ExpansionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Account");
+                    b.Navigation("Expansion");
+                });
+
             modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.BoardgamePhotoCandidate", b =>
                 {
                     b.HasOne("MeepleOS.DataLayer.Data.Models.BoardgamePhotoSearch", "Search")
@@ -629,6 +720,32 @@ namespace MeepleOS.DataLayer.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.ExpansionPhotoCandidate", b =>
+                {
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.ExpansionPhotoSearch", "Search")
+                        .WithMany()
+                        .HasForeignKey("AccountId", "ExpansionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Search");
+                });
+
+            modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.ExpansionPhotoSearch", b =>
+                {
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.MeepleUser", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.HasOne("MeepleOS.DataLayer.Data.Models.GameExpansion", "Expansion")
+                        .WithMany()
+                        .HasForeignKey("ExpansionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Account");
+                    b.Navigation("Expansion");
                 });
 
             modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.GameExpansion", b =>

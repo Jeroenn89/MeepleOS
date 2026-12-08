@@ -6,16 +6,20 @@
 @inject BoardgameDefaultPhotoService Defaults
 @inject IJSRuntime Js
 
-<PageTitle>Standaardafbeeldingen · MeepleOS</PageTitle>
+<PageTitle>Bordspelfoto's · MeepleOS</PageTitle>
 <div class="admin-photos-page">
     <a class="profile-back" href="/admin">← Beheerderspagina</a>
     <header class="admin-photos-header">
         <div>
-            <h1>Standaardafbeeldingen</h1>
+            <h1>Bordspelfoto's</h1>
             <p>Kies per bordspel de afbeelding die accounts zonder eigen foto te zien krijgen.</p>
         </div>
         <a class="button secondary" href="/admin/photos/search">Afbeeldingen zoeken met Tavily</a>
     </header>
+    <nav class="collection-kind-tabs" aria-label="Fotobeheer">
+        <a class="selected" aria-current="page" href="/admin/photos">Bordspelfoto's</a>
+        <a href="/admin/expansion-photos">Uitbreidingsfoto's</a>
+    </nav>
 
     <div class="admin-photos-toolbar card">
         <label>Spel zoeken

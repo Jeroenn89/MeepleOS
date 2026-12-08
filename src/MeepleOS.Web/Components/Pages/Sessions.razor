@@ -1,6 +1,7 @@
 @page "/sessions"
 @inject GameSessionService SessionService
 @inject PlayerService PlayerService
+@inject ExpansionPhotoService ExpansionPhotos
 @inject NavigationManager Navigation
 <PageTitle>Potjes · MeepleOS</PageTitle>
 <div class="sessions-heading">
@@ -84,6 +85,7 @@ else
                     + (string.IsNullOrWhiteSpace(session.Notes) ? "" : ", heeft een opmerking")
                     + (session.Expansions.Count == 0 ? "" : $", gespeeld met {session.Expansions.Count} uitbreiding(en)")
                     + (session.Players.Any(player => player.Score.HasValue) ? ", scores ingevuld" : "");
+                <div class="session-list-entry">
                 <a class="card session-card" href="/sessions/@session.Id" aria-label="@sessionLabel">
                     <div class="session-date" aria-hidden="true">
                         <strong>@session.PlayedAt.ToString("dd")</strong>
@@ -102,6 +104,22 @@ else
                     </div>
                     <span class="session-card-arrow" aria-hidden="true">→</span>
                 </a>
+                @if (session.Expansions.Count > 0)
+                {
+                    <div class="session-list-expansions" aria-label="Gebruikte uitbreidingen">
+                        @foreach (var expansion in session.Expansions)
+                        {
+                            <a class="session-list-expansion" href="/expansions/@expansion.Id">
+                                @if (expansionPhotoIds.Contains(expansion.Id))
+                                {
+                                    <img src="/expansions/cover/@expansion.Id" alt="" loading="lazy" decoding="async" />
+                                }
+                                <span>@expansion.Name</span>
+                            </a>
+                        }
+                    </div>
+                }
+                </div>
             }
         </div>
         @if (visibleSessions.Count > visibleCount)

@@ -13,7 +13,7 @@
         <nav aria-label="Mobiele hoofdnavigatie" inert="@(!mobileMenuOpen)" @onclick="CloseMobileMenu">
             <AuthorizeView><Authorized Context="accountState"><span class="signed-in-account">Ingelogd als @accountState.User.Identity?.Name</span></Authorized></AuthorizeView>
             <NavLink href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
-            <NavLink href="/games">Bordspellen</NavLink>
+            <NavLink href="/games">Collectie</NavLink>
             <NavLink href="/wheel">Spelrad</NavLink>
             <NavLink href="/players">Spelers</NavLink>
             <NavLink href="/sessions">Potjes</NavLink>
@@ -29,7 +29,7 @@
     </div>
     <nav class="desktop-menu" aria-label="Hoofdnavigatie">
         <NavLink href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
-        <NavLink href="/games">Bordspellen</NavLink>
+        <NavLink href="/games">Collectie</NavLink>
         <NavLink href="/wheel">Spelrad</NavLink>
         <NavLink href="/players">Spelers</NavLink>
         <NavLink href="/sessions">Potjes</NavLink>

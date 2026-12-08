@@ -7,7 +7,7 @@ namespace MeepleOS.Web.Services;
 
 public sealed record PhotoCandidate(string ImageUrl, string SourceUrl, string? Description = null);
 public sealed record SavedPhotoCandidate(long Id, string SourceUrl);
-public sealed record PhotoSearchItem(int BoardGameId, string Name, string Status,
+public sealed record PhotoSearchItem(int TargetId, string Name, string Status,
     IReadOnlyList<SavedPhotoCandidate> Candidates, string? Error);
 
 public sealed class BoardgamePhotoSearchService(

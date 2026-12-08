@@ -515,6 +515,11 @@ h3 {
 .player-collection-filters { grid-template-columns: repeat(2,minmax(0,1fr)) auto; }
 .player-collection-filters label { max-width: 360px; }
 .collection-view-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: 1.25rem 0 -.25rem; }
+.collection-kind-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
+.collection-kind-tabs a { display: inline-flex; align-items: center; min-height: 42px; padding: .5rem 1rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); color: var(--nav); font-weight: 700; text-decoration: none; }
+.collection-kind-tabs a:hover { background: var(--surface-deep); }
+.collection-kind-tabs a.selected { border-color: var(--accent); background: var(--accent); color: var(--nav-text); }
+.expansion-collection-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .collection-view-toolbar > span { margin-right: .35rem; color: var(--muted); font-size: .85rem; font-weight: 700; }
 .collection-view-toolbar button { min-height: 42px; padding: .5rem .8rem; border: 1px solid var(--line); background: var(--surface); color: var(--nav); font-size: .9rem; }
 .collection-view-toolbar button:hover { background: var(--surface-deep); color: var(--nav); }
@@ -534,6 +539,11 @@ h3 {
 .sessions-list-heading h2 { margin: 0; font-size: 1.35rem; }
 .sessions-list-heading span { color: var(--muted); font-size: .9rem; }
 .sessions-list { display: grid; gap: .75rem; }
+.session-list-entry { min-width: 0; }
+.session-list-expansions { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 0 1rem; }
+.session-list-expansion { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; padding: .2rem .55rem; border: 1px solid var(--line-soft); border-radius: .5rem; background: var(--surface); font-size: .85rem; font-weight: 700; text-decoration: none; }
+.session-list-expansion:hover { background: var(--surface-deep); text-decoration: underline; }
+.session-list-expansion img { width: 2.25rem; height: 2.25rem; object-fit: contain; }
 .sessions-load-more { display: block; margin: 1.25rem auto 0; }
 .session-card {
     display: grid;
@@ -1148,6 +1158,10 @@ input.photo-crop-zoom[type=range], .photo-crop-zoom input[type=range] { width: 1
 .session-note-error { color: var(--danger, #a52525); }
 .session-expansion-options { display: grid; gap: .55rem; margin-top: .8rem; }
 .session-expansion-options label { display: flex; align-items: center; gap: .5rem; }
+.session-detail-expansions { display: grid; gap: .5rem; margin-top: .8rem; }
+.session-detail-expansion { display: flex; align-items: center; gap: .75rem; min-height: 3rem; padding: .35rem .5rem; border: 1px solid var(--line-soft); border-radius: .55rem; background: var(--surface-soft); font-weight: 700; text-decoration: none; }
+.session-detail-expansion:hover { background: var(--surface-deep); text-decoration: underline; }
+.session-detail-expansion img { width: 3.25rem; height: 3.25rem; flex: none; object-fit: contain; }
 
 @media(max-width:700px) {
     .session-participant-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -1967,7 +1981,7 @@ button.game-photo-background-action:disabled { opacity: .5; cursor: wait; }
 .admin-title-icon { width: 5rem; height: 5rem; font-size: 2.5rem; }
 .admin-title h1 { margin: 0; font: 400 clamp(2.4rem,4vw,3.5rem)/1 var(--font-display); color: var(--ink); }
 .admin-title p { margin: .45rem 0 0; color: var(--muted); font-size: 1.1rem; }
-.admin-tabs { display: flex; gap: .7rem; border-bottom: 1px solid var(--accent-strong); margin-bottom: 2.4rem; }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: .7rem; border-bottom: 1px solid var(--accent-strong); margin-bottom: 2.4rem; }
 .admin-tabs a { display: inline-flex; align-items: center; gap: .6rem; padding: .9rem 1.5rem; border: 1px solid var(--line-soft); border-bottom: 0; border-radius: .65rem .65rem 0 0; color: var(--ink); text-decoration: none; font-weight: 700; }
 .admin-tabs a.active { background: linear-gradient(130deg,#96662f,#754816); color: #fff8eb; border-color: var(--accent-strong); }
 .admin-tabs a:hover:not(.active) { background: var(--surface-deep); text-decoration: none; }
