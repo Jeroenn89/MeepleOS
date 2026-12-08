@@ -37,6 +37,9 @@ namespace MeepleOS.DataLayer.Migrations
                     b.Property<string>("PhotoVersion")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("PhotoMarginsChecked")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("AccountId", "BoardGameId");
 
                     b.HasIndex("BoardGameId");

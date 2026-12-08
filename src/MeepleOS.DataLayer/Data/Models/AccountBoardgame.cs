@@ -10,4 +10,5 @@ public sealed class AccountBoardgame
     public byte[]? Photo { get; set; }
     public string? PhotoContentType { get; set; }
     public string? PhotoVersion { get; set; }
+    public bool PhotoMarginsChecked { get; set; }
 }

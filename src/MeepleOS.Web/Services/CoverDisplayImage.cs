@@ -1,30 +1,11 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
-using Microsoft.Extensions.Caching.Memory;
 using StbImageSharp;
 
 namespace MeepleOS.Web.Services;
 
-internal sealed class CoverDisplayImage : IDisposable
+internal static class CoverDisplayImage
 {
-    private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 64 * 1024 * 1024 });
-
-    public byte[]? GetCached(string key) => cache.TryGetValue(key, out byte[]? value) ? value : null;
-
-    public byte[]? GetOrCreate(string key, byte[] original, string contentType)
-    {
-        if (cache.TryGetValue(key, out byte[]? cached)) return cached;
-        var image = CropTransparentMargins(original, contentType);
-        cache.Set(key, image, new MemoryCacheEntryOptions
-        {
-            Size = image?.Length ?? 1,
-            SlidingExpiration = TimeSpan.FromHours(1)
-        });
-        return image;
-    }
-
-    public void Dispose() => cache.Dispose();
-
     internal static byte[]? CropTransparentMargins(byte[] original, string contentType)
     {
         if (contentType != "image/png") return null;

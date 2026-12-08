@@ -20,7 +20,7 @@ else
             @if (photoUrl is not null)
             {
                 <PhotoLightbox Source="@photoUrl" Title="@($"Omslag van {game.Name}")" ButtonClass="game-profile-cover">
-                    <img src="@(photoUrl + (photoUrl.Contains('?') ? "&" : "?") + "display=true")" alt="" />
+                    <img src="@photoUrl" alt="" />
                 </PhotoLightbox>
             }
             <div class="game-profile-copy">

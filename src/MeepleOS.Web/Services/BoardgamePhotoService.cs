@@ -74,9 +74,10 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
             db.AccountBoardgames.Add(accountGame);
         }
 
-        accountGame.Photo = bytes;
+        accountGame.Photo = NormalizePhoto(bytes, contentType);
         accountGame.PhotoContentType = contentType;
         accountGame.PhotoVersion = Guid.NewGuid().ToString("N");
+        accountGame.PhotoMarginsChecked = true;
         var search = await db.BoardgamePhotoSearches.SingleOrDefaultAsync(x =>
             x.AccountId == accountId && x.BoardGameId == boardGameId);
         if (search is not null)
@@ -100,9 +101,10 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         var row = await db.AccountBoardgames.SingleOrDefaultAsync(x => x.AccountId == accountId
             && x.BoardGameId == boardGameId && x.Photo != null && x.PhotoContentType != null)
             ?? throw new InvalidOperationException("Dit spel heeft geen afbeelding om te bewerken.");
-        row.Photo = pngBytes;
+        row.Photo = NormalizePhoto(pngBytes, "image/png");
         row.PhotoContentType = "image/png";
         row.PhotoVersion = Guid.NewGuid().ToString("N");
+        row.PhotoMarginsChecked = true;
         await db.SaveChangesAsync();
     }
 
@@ -124,9 +126,11 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         }
         if (row.Photo is not null)
             throw new InvalidOperationException("Dit spel heeft inmiddels een afbeelding.");
-        row.Photo = bytes;
-        row.PhotoContentType = DetectContentType(bytes);
+        var contentType = DetectContentType(bytes)!;
+        row.Photo = NormalizePhoto(bytes, contentType);
+        row.PhotoContentType = contentType;
         row.PhotoVersion = Guid.NewGuid().ToString("N");
+        row.PhotoMarginsChecked = true;
         await db.SaveChangesAsync();
     }
 
@@ -140,6 +144,7 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         accountGame.Photo = null;
         accountGame.PhotoContentType = null;
         accountGame.PhotoVersion = null;
+        accountGame.PhotoMarginsChecked = true;
         var search = await db.BoardgamePhotoSearches.SingleOrDefaultAsync(x =>
             x.AccountId == accountId && x.BoardGameId == boardGameId);
         if (search is not null)
@@ -156,6 +161,12 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
 
     private static string ToDataUrl(byte[] bytes, string contentType) =>
         $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+
+    private static byte[] NormalizePhoto(byte[] bytes, string contentType)
+    {
+        var cropped = CoverDisplayImage.CropTransparentMargins(bytes, contentType);
+        return cropped is { Length: <= MaxStoredBytes } ? cropped : bytes;
+    }
 
     internal static string? DetectContentType(ReadOnlySpan<byte> bytes)
     {

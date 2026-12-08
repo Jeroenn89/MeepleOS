@@ -238,12 +238,15 @@ try
         && (await myGamePhotos.GetAsync(game.Id)) == $"data:image/jpeg;base64,{Convert.ToBase64String(myCover)}"
         && (await roanGames.GetCollectionAsync()).Count == 0,
         "eigen foto van gespeeld bordspel verandert bezit of ander account niet");
-    var transparentCover = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 1 };
-    await myGamePhotos.SetWithoutBackgroundAsync(game.Id, transparentCover);
+    await myGamePhotos.SetWithoutBackgroundAsync(game.Id, transparentDisplaySource);
     await using (var db = await factory.CreateDbContextAsync())
-        Check((await db.AccountBoardgames.SingleAsync(x => x.AccountId == "test-account" && x.BoardGameId == game.Id)).PhotoVersion != firstPhotoVersion,
-            "fotobewerking vernieuwt de cacheversie");
-    Check(await myGamePhotos.GetAsync(game.Id) == $"data:image/png;base64,{Convert.ToBase64String(transparentCover)}"
+    {
+        var stored = await db.AccountBoardgames.SingleAsync(x => x.AccountId == "test-account" && x.BoardGameId == game.Id);
+        Check(stored.PhotoVersion != firstPhotoVersion && stored.PhotoMarginsChecked
+            && stored.Photo!.SequenceEqual(croppedCover!),
+            "fotobewerking bewaart de uitgesneden omslag permanent met nieuwe cacheversie");
+    }
+    Check(await myGamePhotos.GetAsync(game.Id) == $"data:image/png;base64,{Convert.ToBase64String(croppedCover!)}"
         && await roanGamePhotos.GetAsync(game.Id) == $"data:image/jpeg;base64,{Convert.ToBase64String(roanCover)}",
         "achtergrondbewerking verandert alleen de foto van het eigen account");
     await myGamePhotos.RemoveAsync(game.Id);

@@ -62,7 +62,6 @@ builder.Services.AddScoped<GameExpansionService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<PlayerPhotoService>();
 builder.Services.AddScoped<BoardgamePhotoService>();
-builder.Services.AddSingleton<CoverDisplayImage>();
 builder.Services.AddScoped<BoardgamePhotoSearchService>();
 builder.Services.AddHostedService<BoardgamePhotoSearchWorker>();
 builder.Services.AddScoped<GameSessionService>();
@@ -97,29 +96,61 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext context,
-    IDbContextFactory<MeepleDbContext> factory, CoverDisplayImage displayImages, bool display = false) =>
+    IDbContextFactory<MeepleDbContext> factory) =>
 {
     var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
     if (accountId is null) return Results.NotFound();
     await using var db = await factory.CreateDbContextAsync();
     var metadata = await db.AccountBoardgames.AsNoTracking()
         .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
-        .Select(x => new { HasPhoto = x.Photo != null, x.PhotoContentType, x.PhotoVersion })
+        .Select(x => new { HasPhoto = x.Photo != null, x.PhotoContentType, x.PhotoVersion, x.PhotoMarginsChecked })
         .SingleOrDefaultAsync();
     if (metadata is null || !metadata.HasPhoto || metadata.PhotoContentType is null)
         return Results.NotFound();
-    context.Response.Headers.CacheControl = "private, no-cache";
-    if (metadata.PhotoVersion is not null)
+    byte[]? normalizedBytes = null;
+    string? normalizedContentType = null;
+    var version = metadata.PhotoVersion;
+    if (!metadata.PhotoMarginsChecked)
     {
-        var etag = $"\"{metadata.PhotoVersion}\"";
+        var existing = await db.AccountBoardgames.AsNoTracking()
+            .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
+            .Select(x => new { x.Photo, x.PhotoContentType, x.PhotoVersion }).SingleOrDefaultAsync();
+        if (existing?.Photo is not { Length: > 0 } original || existing.PhotoContentType is null)
+            return Results.NotFound();
+        var cropped = CoverDisplayImage.CropTransparentMargins(original, existing.PhotoContentType);
+        if (cropped is { Length: > BoardgamePhotoService.MaxStoredBytes }) cropped = null;
+        var nextVersion = cropped is null ? existing.PhotoVersion : Guid.NewGuid().ToString("N");
+        var query = db.AccountBoardgames.Where(x => x.AccountId == accountId
+            && x.BoardGameId == boardGameId && !x.PhotoMarginsChecked && x.PhotoVersion == existing.PhotoVersion);
+        var changed = cropped is null
+            ? await query.ExecuteUpdateAsync(setters => setters.SetProperty(x => x.PhotoMarginsChecked, true))
+            : await query.ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Photo, cropped)
+                .SetProperty(x => x.PhotoVersion, nextVersion)
+                .SetProperty(x => x.PhotoMarginsChecked, true));
+        if (changed == 1)
+        {
+            normalizedBytes = cropped ?? original;
+            normalizedContentType = existing.PhotoContentType;
+            version = nextVersion;
+        }
+        else
+        {
+            version = await db.AccountBoardgames.AsNoTracking()
+                .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
+                .Select(x => x.PhotoVersion).SingleOrDefaultAsync();
+        }
+    }
+    context.Response.Headers.CacheControl = "private, no-cache";
+    if (version is not null)
+    {
+        var etag = $"\"{version}\"";
         context.Response.Headers.ETag = etag;
         if (context.Request.Headers.IfNoneMatch.ToString().Split(',')
             .Any(value => string.Equals(value.Trim(), etag, StringComparison.Ordinal)))
             return Results.StatusCode(StatusCodes.Status304NotModified);
     }
-    var cacheKey = $"{accountId}:{boardGameId}:{metadata.PhotoVersion ?? "legacy"}";
-    if (display && displayImages.GetCached(cacheKey) is { } cached)
-        return Results.File(cached, "image/png");
+    if (normalizedBytes is not null)
+        return Results.File(normalizedBytes, normalizedContentType);
     var photo = await db.AccountBoardgames.AsNoTracking()
         .Where(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
         .Select(x => new { x.Photo, x.PhotoContentType, x.PhotoVersion }).SingleOrDefaultAsync();
@@ -127,8 +158,6 @@ app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext
         return Results.NotFound();
     if (photo.PhotoVersion is not null)
         context.Response.Headers.ETag = $"\"{photo.PhotoVersion}\"";
-    if (display && displayImages.GetOrCreate(cacheKey, bytes, photo.PhotoContentType) is { } cropped)
-        return Results.File(cropped, "image/png");
     return Results.File(photo.Photo, photo.PhotoContentType);
 }).RequireAuthorization();
 app.MapGet("/players/photo/{playerId:int}", async (int playerId, HttpContext context,
