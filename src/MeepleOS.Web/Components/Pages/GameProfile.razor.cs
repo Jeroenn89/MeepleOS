@@ -27,6 +27,7 @@ public partial class GameProfile
     private string? collectionError;
     private List<GameSessionResult> history = [];
     private List<GameExpansionResult> expansions = [];
+    private HashSet<int> expansionPhotoIds = [];
     private List<PlayerStatistics> percentages = [];
     private List<ChartItem> trend = [];
     private List<ChartItem> participants = [];
@@ -62,6 +63,7 @@ public partial class GameProfile
             .ThenBy(result => result.SessionId)
             .FirstOrDefault();
         expansions = expansionsTask.Result;
+        expansionPhotoIds = expansions.Count > 0 ? await ExpansionPhotos.GetAvailableIdsAsync() : [];
         percentages = history.SelectMany(session => session.Players)
             .GroupBy(player => player.PlayerId)
             .Select(group => new PlayerStatistics(group.Key, group.First().PlayerName,

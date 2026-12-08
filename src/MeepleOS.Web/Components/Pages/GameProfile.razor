@@ -4,6 +4,7 @@
 @inject GameSessionService Sessions
 @inject BoardgamePhotoService Photos
 @inject BoardgameDefaultPhotoService DefaultPhotos
+@inject ExpansionPhotoService ExpansionPhotos
 
 <PageTitle>@(game?.Name ?? "Bordspel") · MeepleOS</PageTitle>
 @if (game is null)
@@ -150,7 +151,16 @@ else
                     @foreach (var expansion in expansions)
                     {
                         var useCount = history.Count(session => session.Expansions.Any(used => used.Id == expansion.Id));
-                        <div><a href="/expansions/@expansion.Id"><strong>@expansion.Name</strong></a><span>@useCount keer gebruikt</span></div>
+                        <div>
+                            <a class="game-profile-expansion-link" href="/expansions/@expansion.Id">
+                                @if (expansionPhotoIds.Contains(expansion.Id))
+                                {
+                                    <img src="/expansions/cover/@expansion.Id" alt="" loading="lazy" decoding="async" />
+                                }
+                                <strong>@expansion.Name</strong>
+                            </a>
+                            <span>@useCount keer gebruikt</span>
+                        </div>
                     }
                 </div>
             }

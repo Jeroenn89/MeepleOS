@@ -80,7 +80,7 @@ else
         <div class="card profile-metric"><span>Verschillende spelers</span><strong>@history.SelectMany(x => x.Players).Select(x => x.PlayerId).Distinct().Count()</strong></div>
     </section>
     <div class="profile-grid">
-        <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Speeltrend</h2><p>Potjes per maand met deze uitbreiding</p></div></div><BarChart Items="trend" /></section>
+        <section class="card profile-panel profile-panel-wide"><div class="profile-panel-heading"><div><h2>Speeltrend</h2><p>Potjes per maand met deze uitbreiding</p></div></div><BarChart Items="trend" /></section>
         <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Vaste spelers</h2><p>Wie deze uitbreiding het vaakst speelt</p></div></div><BarChart Items="participants" /></section>
         <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Overwinningen</h2><p>Winnaars van potjes met deze uitbreiding</p></div></div><BarChart Items="winners" /></section>
         <section class="card profile-panel profile-panel-wide">
