@@ -255,16 +255,36 @@ try
             "foto verwijderen wist de cacheversie");
     Check(await myGamePhotos.GetAsync(game.Id) is null && await roanGamePhotos.GetAsync(game.Id) is not null,
         "foto verwijderen behoudt foto in ander account");
-    var mySearch = new BoardgamePhotoSearchService(factory, account, boardgames, myGamePhotos,
+    await using (var db = await factory.CreateDbContextAsync())
+    {
+        db.Roles.Add(new Microsoft.AspNetCore.Identity.IdentityRole { Id = "admin-role", Name = "Admin", NormalizedName = "ADMIN" });
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = "test-account", RoleId = "admin-role" });
+        await db.SaveChangesAsync();
+    }
+    var defaults = new BoardgameDefaultPhotoService(factory, account);
+    var roanDefaults = new BoardgameDefaultPhotoService(factory, roanContext);
+    Check((await defaults.GetSourcesAsync(game.Id)).Single().AccountId == "roan-account",
+        "beheerder ziet bestaande accountfoto als bron");
+    var deniedDefault = false;
+    try { await roanDefaults.CopyFromAccountAsync(game.Id, "roan-account"); }
+    catch (UnauthorizedAccessException) { deniedDefault = true; }
+    Check(deniedDefault, "gewone speler kan geen standaardafbeelding instellen");
+    await defaults.CopyFromAccountAsync(game.Id, "roan-account");
+    Check((await defaults.GetStateAsync(game.Id)) == new BoardgamePhotoState(false, true)
+        && (await roanDefaults.GetStateAsync(game.Id)) == new BoardgamePhotoState(true, true)
+        && await roanGamePhotos.GetAsync(game.Id) is not null,
+        "standaardafbeelding deelt bestaande foto zonder persoonlijke foto te wijzigen");
+    await defaults.RemoveAsync(game.Id);
+    var mySearch = new BoardgamePhotoSearchService(factory, account, defaults,
         Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchService>.Instance);
-    var roanSearch = new BoardgamePhotoSearchService(factory, roanContext, roanGames, roanGamePhotos,
+    var roanSearch = new BoardgamePhotoSearchService(factory, roanContext, roanDefaults,
         Microsoft.Extensions.Logging.Abstractions.NullLogger<BoardgamePhotoSearchService>.Instance);
-    Check(await mySearch.QueueMissingAsync() == 1 && await mySearch.QueueMissingAsync() == 0
-        && await roanSearch.QueueMissingAsync() == 0,
-        "alleen ontbrekende foto's per account komen eenmaal in de zoektaak");
-    Check((await mySearch.GetItemsAsync()).Single().BoardGameId == game.Id
-        && (await roanSearch.GetItemsAsync()).Single().Status == "with-photo",
-        "fototelling gebruikt echte accountfoto's, ook zonder zoektaak");
+    Check(await mySearch.QueueMissingAsync() == 1 && await mySearch.QueueMissingAsync() == 0,
+        "beheerder zoekt een ontbrekende standaardafbeelding eenmaal");
+    var deniedSearch = false;
+    try { await roanSearch.QueueMissingAsync(); }
+    catch (UnauthorizedAccessException) { deniedSearch = true; }
+    Check(deniedSearch, "Tavily-zoektaak is serverzijdig alleen voor beheerders");
     long candidateId;
     await using (var db = await factory.CreateDbContextAsync())
     {
@@ -279,29 +299,14 @@ try
         await db.SaveChangesAsync();
         candidateId = candidate.Id;
     }
-    Check((await mySearch.GetItemsAsync()).Single().Candidates.Single().Id == candidateId
-        && (await roanSearch.GetItemsAsync()).Single().Status == "with-photo",
-        "alleen het eigen account ziet de bewaarde afbeelding");
-    var deniedCandidate = false;
-    try { await roanSearch.ApplyAsync(game.Id, candidateId); }
-    catch (InvalidOperationException) { deniedCandidate = true; }
-    Check(deniedCandidate, "ander account kan een voorstel niet op ID toepassen");
+    Check((await mySearch.GetItemsAsync()).Single().Candidates.Single().Id == candidateId,
+        "beheerder ziet het bewaarde externe voorstel");
     await mySearch.ApplyAsync(game.Id, candidateId);
-    Check(await myGamePhotos.GetAsync(game.Id) == $"data:image/jpeg;base64,{Convert.ToBase64String(myCover)}"
-        && await roanGamePhotos.GetAsync(game.Id) == $"data:image/jpeg;base64,{Convert.ToBase64String(roanCover)}"
-        && (await mySearch.GetItemsAsync()).Single().Status == "with-photo"
-        && (await mySearch.GetItemsAsync()).Single().Candidates.Count == 0,
-        "bewaard voorstel wordt zonder nieuwe download alleen in het eigen account toegepast");
-    await myGamePhotos.RemoveAsync(game.Id);
-    Check((await mySearch.GetItemsAsync()).Single().Status == "not-queued"
-        && await mySearch.QueueMissingAsync() == 1
-        && (await mySearch.GetItemsAsync()).Single().Status == "pending",
-        "verwijderde foto telt als ontbrekend en kan opnieuw worden gezocht");
-    await myGamePhotos.SetAsync(game.Id, myCover);
-    Check((await mySearch.GetItemsAsync()).Single().Status == "with-photo"
-        && await mySearch.QueueMissingAsync() == 0,
-        "handmatig toegevoegde foto telt als aanwezig en wordt niet gezocht");
-    await using (var db = await factory.CreateDbContextAsync())
+    Check((await defaults.GetStateAsync(game.Id)).HasDefaultPhoto
+        && await myGamePhotos.GetAsync(game.Id) is null
+        && await roanGamePhotos.GetAsync(game.Id) is not null
+        && (await mySearch.GetItemsAsync()).Single().Status == "with-photo",
+        "extern voorstel wordt standaardfoto zonder eigen foto's te overschrijven");    await using (var db = await factory.CreateDbContextAsync())
     {
         db.Users.Add(new MeepleUser { Id = "unrelated-account", UserName = "unrelated" });
         await db.SaveChangesAsync();
@@ -441,6 +446,24 @@ try
     Check((await boardgames.AddToCollectionAsync(unplayed.Id)).IsOwned,
         "ongespeeld bordspel kan weer in bezit");
     await boardgames.DeleteAsync(unplayed.Id);
+    var catalogOnly = await roanGames.AddAsync("Alleen bij Roan", 2, 4, 30);
+    Check((await boardgames.GetAllAsync()).All(x => x.Id != catalogOnly.Id)
+        && (await defaults.GetCatalogAsync()).Any(x => x.Id == catalogOnly.Id),
+        "beheerder ziet ook spellen buiten de eigen collectie in de catalogus");
+    await defaults.SetAsync(catalogOnly.Id, myCover);
+    Check((await roanDefaults.GetStateAsync(catalogOnly.Id)) == new BoardgamePhotoState(false, true),
+        "standaardafbeelding werkt voor een spel dat de beheerder niet bezit");
+    var secondCatalogGame = await roanGames.AddAsync("Zonder standaard", 2, 4, 30);
+    var firstPhotoPage = await defaults.GetCatalogPageAsync(null, "all", 1, 1);
+    var secondPhotoPage = await defaults.GetCatalogPageAsync(null, "all", 2, 1);
+    Check(firstPhotoPage.TotalCount >= 2 && firstPhotoPage.Items.Count == 1
+        && secondPhotoPage.Items.Count == 1 && firstPhotoPage.Items[0].Id != secondPhotoPage.Items[0].Id,
+        "beheerpagina toont volledige catalogus via kleine pagina's");
+    Check((await defaults.GetCatalogPageAsync("Zonder standaard", "missing", 1)).Items.Any(x => x.Id == secondCatalogGame.Id)
+        && (await defaults.GetCatalogPageAsync("Zonder standaard", "ready", 1)).Items.Count == 0,
+        "zoeken en fotostatusfilter werken in de database");
+    await roanGames.DeleteAsync(secondCatalogGame.Id);
+    await roanGames.DeleteAsync(catalogOnly.Id);
     Console.WriteLine("WebFlows: toevoegen, lezen, filteren, profielen, wijzigen en verwijderen geslaagd; alleen tijdelijke database.");
 }
 finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); foreach (var suffix in new[] { "", "-wal", "-shm" }) if (File.Exists(path + suffix)) File.Delete(path + suffix); }

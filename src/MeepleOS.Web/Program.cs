@@ -62,6 +62,7 @@ builder.Services.AddScoped<GameExpansionService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<PlayerPhotoService>();
 builder.Services.AddScoped<BoardgamePhotoService>();
+builder.Services.AddScoped<BoardgameDefaultPhotoService>();
 builder.Services.AddScoped<BoardgamePhotoSearchService>();
 builder.Services.AddHostedService<BoardgamePhotoSearchWorker>();
 builder.Services.AddScoped<GameSessionService>();
@@ -106,7 +107,26 @@ app.MapGet("/games/cover/{boardGameId:int}", async (int boardGameId, HttpContext
         .Select(x => new { HasPhoto = x.Photo != null, x.PhotoContentType, x.PhotoVersion, x.PhotoMarginsChecked })
         .SingleOrDefaultAsync();
     if (metadata is null || !metadata.HasPhoto || metadata.PhotoContentType is null)
-        return Results.NotFound();
+    {
+        var fallback = await db.Boardgames.AsNoTracking()
+            .Where(x => x.Id == boardGameId && (context.User.IsInRole("Admin")
+                || db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)
+                || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id)))
+            .Select(x => new { x.DefaultPhoto, x.DefaultPhotoContentType, x.DefaultPhotoVersion })
+            .SingleOrDefaultAsync();
+        if (fallback?.DefaultPhoto is not { Length: > 0 } defaultBytes || fallback.DefaultPhotoContentType is null)
+            return Results.NotFound();
+        context.Response.Headers.CacheControl = "private, no-cache";
+        if (fallback.DefaultPhotoVersion is not null)
+        {
+            var fallbackEtag = $"\"default-{fallback.DefaultPhotoVersion}\"";
+            context.Response.Headers.ETag = fallbackEtag;
+            if (context.Request.Headers.IfNoneMatch.ToString().Split(',')
+                .Any(value => string.Equals(value.Trim(), fallbackEtag, StringComparison.Ordinal)))
+                return Results.StatusCode(StatusCodes.Status304NotModified);
+        }
+        return Results.File(defaultBytes, fallback.DefaultPhotoContentType);
+    }
     byte[]? normalizedBytes = null;
     string? normalizedContentType = null;
     var version = metadata.PhotoVersion;
@@ -202,7 +222,26 @@ app.MapGet("/games/photos/preview/{candidateId:long}", async (long candidateId, 
     if (image is null) return Results.NotFound();
     context.Response.Headers.CacheControl = "private, no-store";
     return Results.File(image.Image, image.ContentType);
-}).RequireAuthorization();
+}).RequireAuthorization("Admin");
+app.MapGet("/admin/photos/default/{boardGameId:int}", async (int boardGameId,
+    IDbContextFactory<MeepleDbContext> factory) =>
+{
+    await using var db = await factory.CreateDbContextAsync();
+    var photo = await db.Boardgames.AsNoTracking().Where(x => x.Id == boardGameId)
+        .Select(x => new { x.DefaultPhoto, x.DefaultPhotoContentType }).SingleOrDefaultAsync();
+    return photo?.DefaultPhoto is { Length: > 0 } bytes && photo.DefaultPhotoContentType is not null
+        ? Results.File(bytes, photo.DefaultPhotoContentType) : Results.NotFound();
+}).RequireAuthorization("Admin");
+app.MapGet("/admin/photos/source/{boardGameId:int}/{accountId}", async (int boardGameId,
+    string accountId, IDbContextFactory<MeepleDbContext> factory) =>
+{
+    await using var db = await factory.CreateDbContextAsync();
+    var photo = await db.AccountBoardgames.AsNoTracking()
+        .Where(x => x.BoardGameId == boardGameId && x.AccountId == accountId)
+        .Select(x => new { x.Photo, x.PhotoContentType }).SingleOrDefaultAsync();
+    return photo?.Photo is { Length: > 0 } bytes && photo.PhotoContentType is not null
+        ? Results.File(bytes, photo.PhotoContentType) : Results.NotFound();
+}).RequireAuthorization("Admin");
 app.MapGet("/login", (HttpContext context, IAntiforgery antiforgery) =>
 {
     var token = antiforgery.GetAndStoreTokens(context).RequestToken;

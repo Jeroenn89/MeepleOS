@@ -31,6 +31,16 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         return ids.ToHashSet();
     }
 
+    public async Task<HashSet<int>> GetAvailableEffectiveGameIdsAsync()
+    {
+        var ids = await GetAvailableGameIdsAsync();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        foreach (var id in await db.Boardgames.AsNoTracking()
+            .Where(x => x.DefaultPhoto != null && x.DefaultPhotoContentType != null)
+            .Select(x => x.Id).ToListAsync()) ids.Add(id);
+        return ids;
+    }
+
     public async Task<string?> GetAsync(int boardGameId)
     {
         var accountId = await account.GetAccountIdAsync();
@@ -48,6 +58,14 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.AccountBoardgames.AsNoTracking().AnyAsync(x => x.AccountId == accountId
             && x.BoardGameId == boardGameId && x.Photo != null && x.PhotoContentType != null);
+    }
+
+    public async Task<bool> HasEffectiveAsync(int boardGameId)
+    {
+        if (await HasAsync(boardGameId)) return true;
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.Boardgames.AsNoTracking().AnyAsync(x => x.Id == boardGameId
+            && x.DefaultPhoto != null && x.DefaultPhotoContentType != null);
     }
 
     public async Task SetAsync(int boardGameId, byte[] bytes)

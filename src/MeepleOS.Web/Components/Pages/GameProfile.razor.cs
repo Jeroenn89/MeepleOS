@@ -12,6 +12,7 @@ public partial class GameProfile
 
     private BoardgameResult? game;
     private string? photoUrl;
+    private BoardgamePhotoState photoState = new(false, false);
     private string? photoMessage;
     private string? backgroundPreviewUrl;
     private bool photoError;
@@ -38,11 +39,12 @@ public partial class GameProfile
         if (game is null)
             return;
 
-        var photoTask = Photos.HasAsync(Id);
+        var photoTask = DefaultPhotos.GetStateAsync(Id);
         var historyTask = Sessions.GetAllAsync(boardGameId: Id);
         var expansionsTask = Expansions.GetAllAsync(Id);
         await Task.WhenAll(photoTask, historyTask, expansionsTask);
-        photoUrl = photoTask.Result ? $"/games/cover/{Id}" : null;
+        photoState = photoTask.Result;
+        photoUrl = photoState.HasOwnPhoto || photoState.HasDefaultPhoto ? $"/games/cover/{Id}" : null;
         confirmPhotoDelete = false;
         backgroundPreviewUrl = null;
         photoMessage = null;
@@ -94,7 +96,7 @@ public partial class GameProfile
 
     private void ConfirmRemovePhoto()
     {
-        if (photoBusy || photoUrl is null) return;
+        if (photoBusy || !photoState.HasOwnPhoto) return;
         confirmPhotoDelete = true;
         focusPhotoDeleteDialog = true;
     }
@@ -146,6 +148,7 @@ public partial class GameProfile
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
             await Photos.SetAsync(Id, buffer.ToArray());
+            photoState = photoState with { HasOwnPhoto = true };
             photoUrl = $"/games/cover/{Id}?v={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
             backgroundPreviewUrl = null;
             photoMessage = "Foto opgeslagen.";
@@ -172,10 +175,11 @@ public partial class GameProfile
         try
         {
             await Photos.RemoveAsync(Id);
-            photoUrl = null;
+            photoState = photoState with { HasOwnPhoto = false };
+            photoUrl = photoState.HasDefaultPhoto ? $"/games/cover/{Id}?v={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}" : null;
             confirmPhotoDelete = false;
             backgroundPreviewUrl = null;
-            photoMessage = "Foto verwijderd.";
+            photoMessage = photoState.HasDefaultPhoto ? "Standaardafbeelding hersteld." : "Eigen afbeelding verwijderd.";
             photoError = false;
         }
         catch (Exception ex)

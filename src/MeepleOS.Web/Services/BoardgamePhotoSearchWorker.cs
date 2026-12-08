@@ -37,8 +37,10 @@ public sealed class BoardgamePhotoSearchWorker(
     {
         var now = DateTime.UtcNow;
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var adminIds = db.UserRoles.Join(db.Roles.Where(role => role.Name == "Admin"),
+            assignment => assignment.RoleId, role => role.Id, (assignment, role) => assignment.UserId);
         var oldSuggestion = await db.BoardgamePhotoSearches
-            .Where(x => x.Status == "suggested" && x.CandidatesJson != null)
+            .Where(x => adminIds.Contains(x.AccountId) && x.Status == "suggested" && x.CandidatesJson != null)
             .OrderBy(x => x.BoardGameId).FirstOrDefaultAsync(ct);
         if (oldSuggestion is not null)
         {
@@ -47,11 +49,11 @@ public sealed class BoardgamePhotoSearchWorker(
             return;
         }
         var row = await db.BoardgamePhotoSearches.Include(x => x.BoardGame)
-            .Where(x => x.Status == "pending" && (x.LastAttemptUtc == null || x.LastAttemptUtc < now.AddHours(-1)))
+            .Where(x => adminIds.Contains(x.AccountId) && x.Status == "pending"
+                && (x.LastAttemptUtc == null || x.LastAttemptUtc < now.AddHours(-1)))
             .OrderBy(x => x.LastAttemptUtc).ThenBy(x => x.BoardGameId).FirstOrDefaultAsync(ct);
         if (row is null) return;
-        if (await db.AccountBoardgames.AnyAsync(x => x.AccountId == row.AccountId
-            && x.BoardGameId == row.BoardGameId && x.Photo != null, ct))
+        if (await db.Boardgames.AnyAsync(x => x.Id == row.BoardGameId && x.DefaultPhoto != null, ct))
         {
             row.Status = "applied";
             await db.SaveChangesAsync(ct);
@@ -140,8 +142,8 @@ public sealed class BoardgamePhotoSearchWorker(
                 db.Entry(candidate).State = EntityState.Detached;
             return;
         }
-        if (await db.AccountBoardgames.AnyAsync(x => x.AccountId == row.AccountId
-            && x.BoardGameId == row.BoardGameId && x.Photo != null && x.PhotoContentType != null, ct))
+        if (await db.Boardgames.AnyAsync(x => x.Id == row.BoardGameId
+            && x.DefaultPhoto != null && x.DefaultPhotoContentType != null, ct))
         {
             foreach (var candidate in db.BoardgamePhotoCandidates.Local.Where(x =>
                 x.AccountId == row.AccountId && x.BoardGameId == row.BoardGameId).ToList())

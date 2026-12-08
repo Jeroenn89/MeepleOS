@@ -12,14 +12,15 @@ public sealed record PhotoSearchItem(int BoardGameId, string Name, string Status
 
 public sealed class BoardgamePhotoSearchService(
     IDbContextFactory<MeepleDbContext> dbFactory, IAccountContext account,
-    BoardgameService games, BoardgamePhotoService photos,
+    BoardgameDefaultPhotoService defaults,
     ILogger<BoardgamePhotoSearchService> logger)
 {
     public async Task<int> QueueMissingAsync()
     {
+        await defaults.RequireAdminAsync();
         var accountId = await account.GetAccountIdAsync();
-        var available = await games.GetAllAsync();
-        var existingPhotos = await photos.GetAvailableGameIdsAsync();
+        var available = await defaults.GetCatalogAsync();
+        var existingPhotos = await defaults.GetDefaultPhotoIdsAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         var existing = (await db.BoardgamePhotoSearches.Where(x => x.AccountId == accountId)
             .ToListAsync()).ToDictionary(x => x.BoardGameId);
@@ -49,9 +50,10 @@ public sealed class BoardgamePhotoSearchService(
 
     public async Task<List<PhotoSearchItem>> GetItemsAsync()
     {
+        await defaults.RequireAdminAsync();
         var accountId = await account.GetAccountIdAsync();
-        var available = await games.GetAllAsync();
-        var photoIds = await photos.GetAvailableGameIdsAsync();
+        var available = await defaults.GetCatalogAsync();
+        var photoIds = await defaults.GetDefaultPhotoIdsAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         var rows = await db.BoardgamePhotoSearches.AsNoTracking()
             .Where(x => x.AccountId == accountId)
@@ -83,6 +85,7 @@ public sealed class BoardgamePhotoSearchService(
 
     public async Task ApplyAsync(int boardGameId, long candidateId)
     {
+        await defaults.RequireAdminAsync();
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         var row = await db.BoardgamePhotoSearches.SingleOrDefaultAsync(x =>
@@ -91,11 +94,11 @@ public sealed class BoardgamePhotoSearchService(
         var candidate = await db.BoardgamePhotoCandidates.SingleOrDefaultAsync(x =>
             x.Id == candidateId && x.AccountId == accountId && x.BoardGameId == boardGameId)
             ?? throw new InvalidOperationException("Deze afbeelding hoort niet bij het voorstel.");
-        if (await photos.GetAsync(boardGameId) is not null)
+        if ((await defaults.GetDefaultPhotoIdsAsync()).Contains(boardGameId))
             throw new InvalidOperationException("Dit spel heeft inmiddels een afbeelding.");
         try
         {
-            await photos.SetIfMissingAsync(boardGameId, candidate.Image);
+            await defaults.SetAsync(boardGameId, candidate.Image);
         }
         catch (Exception ex)
         {
@@ -112,6 +115,7 @@ public sealed class BoardgamePhotoSearchService(
 
     public async Task DismissAsync(int boardGameId)
     {
+        await defaults.RequireAdminAsync();
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         var row = await db.BoardgamePhotoSearches.SingleOrDefaultAsync(x =>
@@ -126,12 +130,13 @@ public sealed class BoardgamePhotoSearchService(
 
     public async Task<int> RetryUnmatchedAsync()
     {
+        await defaults.RequireAdminAsync();
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         var rows = await db.BoardgamePhotoSearches.Where(x => x.AccountId == accountId
             && (x.Status == "no-match" || x.Status == "error" || x.Status == "dismissed")
-            && !db.AccountBoardgames.Any(photo => photo.AccountId == accountId
-                && photo.BoardGameId == x.BoardGameId && photo.Photo != null && photo.PhotoContentType != null))
+            && !db.Boardgames.Any(game => game.Id == x.BoardGameId
+                && game.DefaultPhoto != null && game.DefaultPhotoContentType != null))
             .ToListAsync();
         foreach (var row in rows)
         {

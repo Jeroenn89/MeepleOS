@@ -178,6 +178,14 @@ namespace MeepleOS.DataLayer.Migrations
 
             modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.Boardgame", b =>
                 {
+                    b.Property<byte[]>("DefaultPhoto")
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("DefaultPhotoContentType")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DefaultPhotoVersion")
+                        .HasColumnType("TEXT");
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");

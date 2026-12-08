@@ -1,13 +1,15 @@
-@page "/games/photos"
+@page "/admin/photos/search"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
 @implements IAsyncDisposable
 @inject BoardgamePhotoSearchService Search
+@inject BoardgameDefaultPhotoService Defaults
 
 <PageTitle>Afbeeldingen zoeken · MeepleOS</PageTitle>
-<a class="profile-back" href="/games">← Bordspellen</a>
+<a class="profile-back" href="/admin/photos">← Standaardafbeeldingen</a>
 <div class="photo-search-heading">
     <div>
-        <h1>Afbeeldingen voor je spellen</h1>
-        <p>Zoek in één keer naar ontbrekende omslagen. Controleer de voorstellen voordat je ze toevoegt.</p>
+        <h1>Standaardafbeeldingen zoeken</h1>
+        <p>Zoek naar ontbrekende omslagen in de volledige spelcatalogus. Bekijk eerst de bestaande foto's van spelers bij Standaardafbeeldingen.</p>
     </div>
     <button type="button" class="button" @onclick="Queue" disabled="@(busy || !hasSearchKey)">Zoek ontbrekende afbeeldingen</button>
 </div>
@@ -22,8 +24,8 @@
     var missingPhoto = items.Count - withPhoto;
     <div class="photo-search-summary" role="status">
         <span>@items.Count spellen</span>
-        <span>@withPhoto met afbeelding</span>
-        <span>@missingPhoto zonder afbeelding</span>
+        <span>@withPhoto met standaardafbeelding</span>
+        <span>@missingPhoto zonder standaardafbeelding</span>
         <span>@items.Count(x => x.Status == "pending") in wachtrij</span>
         <span>@items.Count(x => x.Status == "suggested") te beoordelen</span>
         <span>@items.Count(x => x.Status is "no-match" or "error") zonder voorstel</span>
@@ -33,11 +35,11 @@
     @if (missingPhoto > 0)
     {
         <details class="photo-search-unmatched">
-            <summary>Welke @missingPhoto spellen missen een afbeelding?</summary>
+            <summary>Welke @missingPhoto spellen missen een standaardafbeelding?</summary>
             <ul>
                 @foreach (var item in items.Where(x => x.Status != "with-photo"))
                 {
-                    <li><a href="/games/@item.BoardGameId">@item.Name</a> — @(item.Status switch
+                    <li>@item.Name — @(item.Status switch
                         {
                             "pending" => "In wachtrij",
                             "suggested" => "Voorstel beschikbaar",
@@ -54,6 +56,22 @@
         <p class="intro">De taak loopt op de achtergrond. Je kunt deze pagina sluiten; het zoeken gaat verder zolang MeepleOS draait. Als Tavily een limiet meldt, pauzeert de taak tijdelijk.</p>
     }
     <div class="photo-suggestion-list">
+        @foreach (var item in items.Where(x => x.Status != "with-photo" && localSources.Any(source => source.BoardGameId == x.BoardGameId)))
+        {
+            <section class="card photo-suggestion" @key="(item.BoardGameId, true)">
+                <div class="photo-suggestion-title"><h2>@item.Name</h2><span>Bestaande foto's van spelers</span></div>
+                <div class="photo-suggestion-options">
+                    @foreach (var source in localSources.Where(source => source.BoardGameId == item.BoardGameId))
+                    {
+                        <div class="photo-suggestion-option">
+                            <div class="photo-suggestion-preview"><img src="/admin/photos/source/@item.BoardGameId/@source.AccountId" alt="Foto van @source.AccountName voor @item.Name" loading="lazy" /></div>
+                            <span>@source.AccountName</span>
+                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => UseLocal(item.BoardGameId, source.AccountId)">Als standaard gebruiken</button>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
         @foreach (var item in items.Where(x => x.Status == "suggested"))
         {
             <section class="card photo-suggestion" @key="item.BoardGameId">
@@ -81,7 +99,7 @@
             <ul>
                 @foreach (var item in items.Where(x => x.Status is "no-match" or "error" or "dismissed"))
                 {
-                    <li><a href="/games/@item.BoardGameId">@item.Name</a> — @(item.Error ?? "Geen passende afbeelding gevonden")</li>
+                    <li>@item.Name — @(item.Error ?? "Geen passende afbeelding gevonden")</li>
                 }
             </ul>
             <button type="button" class="game-photo-action" disabled="@(busy || !hasSearchKey)" @onclick="RetryUnmatched">Opnieuw zoeken</button>
@@ -91,6 +109,7 @@
 
 @code {
     private List<PhotoSearchItem> items = [];
+    private List<AccountPhotoSuggestion> localSources = [];
     private bool busy;
     private bool hasSearchKey;
     private bool isError;
@@ -102,6 +121,7 @@
     {
         hasSearchKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TAVILY_API_KEY"));
         items = await Search.GetItemsAsync();
+        localSources = await Defaults.GetAllSourcesAsync();
         refreshTask = RefreshLoop();
     }
 
@@ -115,7 +135,8 @@
                 try
                 {
                     var updated = await Search.GetItemsAsync();
-                    await InvokeAsync(() => { items = updated; StateHasChanged(); });
+                    var updatedSources = await Defaults.GetAllSourcesAsync();
+                    await InvokeAsync(() => { items = updated; localSources = updatedSources; StateHasChanged(); });
                 }
                 catch (Exception) when (!refreshCancellation.IsCancellationRequested) { }
             }
@@ -151,6 +172,21 @@
             isError = false;
         }
         catch (Exception ex) { message = ex is ArgumentException or InvalidOperationException ? ex.Message : "De afbeelding kon niet worden opgehaald. Kies een andere."; isError = true; }
+        finally { busy = false; }
+    }
+
+    private async Task UseLocal(int boardGameId, string accountId)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Defaults.CopyFromAccountAsync(boardGameId, accountId);
+            items = await Search.GetItemsAsync();
+            message = "Bestaande spelersfoto als standaardafbeelding opgeslagen. De foto van de speler is behouden.";
+            isError = false;
+        }
+        catch (Exception ex) { message = ex is ArgumentException ? ex.Message : "De afbeelding kon niet worden ingesteld."; isError = true; }
         finally { busy = false; }
     }
 

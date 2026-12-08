@@ -47,7 +47,7 @@ public partial class Games : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         games = await GameService.GetAllAsync();
-        photoIds = await Photos.GetAvailableGameIdsAsync();
+        photoIds = await Photos.GetAvailableEffectiveGameIdsAsync();
         cardDecorations = games.ToDictionary(game => game.Id,
             _ => Random.Shared.Next(5) == 0
                 ? DecorationStyles[Random.Shared.Next(DecorationStyles.Length)]

@@ -3,6 +3,7 @@
 @inject GameExpansionService Expansions
 @inject GameSessionService Sessions
 @inject BoardgamePhotoService Photos
+@inject BoardgameDefaultPhotoService DefaultPhotos
 
 <PageTitle>@(game?.Name ?? "Bordspel") · MeepleOS</PageTitle>
 @if (game is null)
@@ -52,12 +53,12 @@ else
         </div>
     </header>
     <div class="game-photo-toolbar" aria-label="Bordspelafbeelding beheren">
-        <span>Afbeelding</span>
+        <span class="profile-muted">@(photoState.HasOwnPhoto ? "Getoonde foto: eigen foto" : photoState.HasDefaultPhoto ? "Getoonde foto: standaardfoto" : "Geen foto ingesteld")</span>
         <InputFile id="boardgame-photo-upload" @key="photoInputVersion" class="visually-hidden game-photo-input" OnChange="UploadPhoto" accept="image/png,image/jpeg,image/webp" disabled="@photoBusy" />
-        <label class="game-photo-action" for="boardgame-photo-upload">@(photoUrl is null ? "Toevoegen" : "Wijzigen")</label>
-        @if (photoUrl is not null)
+        <label class="game-photo-action" for="boardgame-photo-upload">@(photoState.HasOwnPhoto ? "Eigen afbeelding wijzigen" : "Eigen afbeelding toevoegen")</label>
+        @if (photoState.HasOwnPhoto)
         {
-            <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="ConfirmRemovePhoto">Verwijderen</button>
+            <button type="button" class="game-photo-action" disabled="@photoBusy" @onclick="ConfirmRemovePhoto">@(photoState.HasDefaultPhoto ? "Standaardafbeelding gebruiken" : "Eigen afbeelding verwijderen")</button>
             <button type="button" class="game-photo-background-action" aria-label="Egale achtergrond verwijderen" title="Egale achtergrond verwijderen"
                     disabled="@photoBusy" @onclick="PreviewBackgroundRemoval">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -75,8 +76,8 @@ else
             <div class="manage-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="photo-delete-title" aria-describedby="photo-delete-description"
                  @onclick:stopPropagation="true" @onkeydown="HandlePhotoDeleteKeyDown">
                 <span class="manage-dialog-eyebrow">Bevestiging</span>
-                <h2 id="photo-delete-title">Afbeelding verwijderen?</h2>
-                <p id="photo-delete-description">Weet je zeker dat je de afbeelding van <strong>@game.Name</strong> wilt verwijderen? Dit kun je niet ongedaan maken.</p>
+                <h2 id="photo-delete-title">Eigen afbeelding verwijderen?</h2>
+                <p id="photo-delete-description">Je eigen afbeelding van <strong>@game.Name</strong> wordt verwijderd. @(photoState.HasDefaultPhoto ? "Daarna verschijnt de standaardafbeelding." : "Er is geen standaardafbeelding beschikbaar.")</p>
                 <div class="manage-dialog-actions">
                     <button type="button" class="secondary" @onclick="CancelRemovePhoto" @ref="cancelPhotoDeleteButton">Annuleren</button>
                     <button type="button" class="danger" disabled="@photoBusy" @onclick="RemovePhoto">Ja, verwijderen</button>
