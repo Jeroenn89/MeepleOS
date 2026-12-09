@@ -4,7 +4,7 @@
 }
 else
 {
-    <div class="bars" role="@(LinkForItem is null ? "img" : null)" aria-label="Staafdiagram">
+    <div class="bars @(LabelContent is null ? "" : "bars-with-media")" role="@(LinkForItem is null ? "img" : null)" aria-label="Staafdiagram">
         @foreach (var item in Items)
         {
             @if (LinkForItem is { } linkForItem)

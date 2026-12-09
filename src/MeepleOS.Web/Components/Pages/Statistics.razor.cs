@@ -35,6 +35,9 @@ public partial class Statistics
     private int chartVersion;
     private List<GameSessionResult> selectedSessions = [];
     private List<GameSessionResult> recentSessions = [];
+    private HashSet<int> gamePhotoIds = [];
+    private HashSet<int> playerPhotoIds = [];
+    private bool photoAvailabilityLoaded;
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
 
     private string period = "all";
@@ -112,6 +115,15 @@ public partial class Statistics
                 playerId == 0 ? null : playerId,
                 selectedPeriod.From,
                 selectedPeriod.To);
+            if (!photoAvailabilityLoaded && selectedSessions.Count > 0)
+            {
+                var gamePhotosTask = GamePhotos.GetAvailableEffectiveGameIdsAsync();
+                var playerPhotosTask = PlayerPhotos.GetAvailablePlayerIdsAsync();
+                await Task.WhenAll(gamePhotosTask, playerPhotosTask);
+                gamePhotoIds = gamePhotosTask.Result;
+                playerPhotoIds = playerPhotosTask.Result;
+                photoAvailabilityLoaded = true;
+            }
             filtered = StatisticsService.CalculateFilteredStatistics(
                 selectedSessions, players, playerId == 0 ? null : playerId, groupBy);
             linePoints = selectedSessions.GroupBy(session => session.PlayedAt)
