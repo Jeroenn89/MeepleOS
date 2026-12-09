@@ -3,6 +3,7 @@
 @inject PlayerService Players
 @inject GameSessionService Sessions
 @inject BoardgamePhotoService Photos
+@inject PlayerPhotoService PlayerPhotos
 
 <PageTitle>Dashboard · MeepleOS</PageTitle>
 <h1>Dashboard</h1>
@@ -56,12 +57,12 @@ else
             {
                 @foreach (var session in recentSessions)
                 {
-                    <div class="recent-session">
-                        <a class="recent-session-cover" href="/sessions/@session.Id" aria-label="Bekijk potje @session.BoardGameName">
+                    <a class="recent-session" href="/sessions/@session.Id" aria-label="Bekijk potje @session.BoardGameName">
+                        <span class="recent-session-cover">
                             <BoardgameCover BoardGameId="@session.BoardGameId" HasPhoto="@gamePhotoIds.Contains(session.BoardGameId)" />
-                        </a>
+                        </span>
                         <p>
-                            <a href="/sessions/@session.Id">@session.BoardGameName</a> <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" />
+                            <strong>@session.BoardGameName</strong> <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" />
                             · @session.PlayedAt.ToString("dd-MM-yyyy")<br>
                             <small>@for (var index = 0; index < session.Players.Count; index++)
                             {
@@ -71,7 +72,7 @@ else
                                 else { @player.PlayerName }
                             }</small>
                         </p>
-                    </div>
+                    </a>
                 }
             }
         </section>
@@ -101,7 +102,9 @@ else
                 }
                 <button type="button" class="filter-clear-button" @onclick="ResetGameFilters">Filters wissen</button>
             </div>
-            <BarChart Items="GameBars" />
+            <BarChart Items="GameBars" LinkForItem="GameProfileHref">
+                <LabelContent Context="item"><span class="bar-identity"><BoardgameCover BoardGameId="@item.TargetId!.Value" HasPhoto="@gamePhotoIds.Contains(item.TargetId.Value)" /><span>@item.Label</span></span></LabelContent>
+            </BarChart>
         </section>
         <section class="card dashboard-ranking">
             <div class="ranking-filter">
@@ -129,7 +132,9 @@ else
                 }
                 <button type="button" class="filter-clear-button" @onclick="ResetWinFilters">Filters wissen</button>
             </div>
-            <BarChart Items="WinBars" />
+            <BarChart Items="WinBars" LinkForItem="PlayerProfileHref">
+                <LabelContent Context="item"><PlayerIdentity PlayerId="@item.TargetId!.Value" Name="@item.Label" HasPhoto="@playerPhotoIds.Contains(item.TargetId.Value)" /></LabelContent>
+            </BarChart>
         </section>
     </div>
     <div class="actions dashboard-actions">

@@ -1,0 +1,19 @@
+<span class="player-identity">
+    <span class="player-identity-avatar" aria-hidden="true">
+        @if (HasPhoto)
+        {
+            <img src="/players/photo/@PlayerId" alt="" loading="lazy" decoding="async" />
+        }
+        else
+        {
+            @Name[..1].ToUpperInvariant()
+        }
+    </span>
+    <span class="player-identity-name">@Name</span>
+</span>
+
+@code {
+    [Parameter] public int PlayerId { get; set; }
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public bool HasPhoto { get; set; }
+}

@@ -56,12 +56,14 @@ public partial class PlayerProfile
         percentage = history.Count == 0 ? 0 : wins * 100.0 / history.Count;
 
         gameBars = history
-            .GroupBy(session => session.BoardGameName)
+            .GroupBy(session => new { session.BoardGameId, session.BoardGameName })
             .OrderByDescending(group => group.Count())
             .Take(10)
-            .Select(group => new ChartItem(group.Key, group.Count()))
+            .Select(group => new ChartItem(group.Key.BoardGameName, group.Count(), group.Key.BoardGameId))
             .ToList();
     }
+
+    private static string GameProfileHref(ChartItem item) => $"/games/{item.TargetId}";
 
     private async Task UploadPhoto(InputFileChangeEventArgs args)
     {

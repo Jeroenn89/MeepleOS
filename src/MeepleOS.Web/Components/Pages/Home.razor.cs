@@ -10,6 +10,7 @@ public partial class Home
     private List<DashboardPlayResult>? history;
     private List<GameSessionResult> recentSessions = [];
     private HashSet<int> gamePhotoIds = [];
+    private HashSet<int> playerPhotoIds = [];
     private int playerCount;
     private int gameCount;
     private long estimatedMinutes;
@@ -36,7 +37,8 @@ public partial class Home
         var players = await Players.GetAllAsync();
         history = await Sessions.GetDashboardPlaysAsync();
         recentSessions = await Sessions.GetRecentAsync(6);
-        gamePhotoIds = recentSessions.Count == 0 ? [] : await Photos.GetAvailableEffectiveGameIdsAsync();
+        gamePhotoIds = history.Count == 0 ? [] : await Photos.GetAvailableEffectiveGameIdsAsync();
+        playerPhotoIds = history.Count == 0 ? [] : await PlayerPhotos.GetAvailablePlayerIdsAsync();
         gameCount = games.Count;
         playerCount = players.Count;
         var minutesByGame = games.ToDictionary(game => game.Id, game => game.EstimatedMinutes);
@@ -85,7 +87,7 @@ public partial class Home
         .OrderByDescending(group => group.Count())
         .ThenBy(group => group.Key.BoardGameName)
         .Take(8)
-        .Select(group => new ChartItem(group.Key.BoardGameName, group.Count())).ToList();
+        .Select(group => new ChartItem(group.Key.BoardGameName, group.Count(), group.Key.BoardGameId)).ToList();
 
     private List<ChartItem> WinBars => Filter(winPeriod, winYear, winMonth, winFrom, winTo)
         .SelectMany(session => session.Winners)
@@ -93,7 +95,10 @@ public partial class Home
         .OrderByDescending(group => group.Count())
         .ThenBy(group => group.Key.PlayerName)
         .Take(8)
-        .Select(group => new ChartItem(group.Key.PlayerName, group.Count())).ToList();
+        .Select(group => new ChartItem(group.Key.PlayerName, group.Count(), group.Key.PlayerId)).ToList();
+
+    private static string GameProfileHref(ChartItem item) => $"/games/{item.TargetId}";
+    private static string PlayerProfileHref(ChartItem item) => $"/players/{item.TargetId}";
 
     private IEnumerable<DashboardPlayResult> Filter(string period, int year, int month, DateTime? from, DateTime? to)
     {

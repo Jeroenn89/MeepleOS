@@ -28,10 +28,10 @@ public partial class GameProfile
     private List<GameSessionResult> history = [];
     private List<GameExpansionResult> expansions = [];
     private HashSet<int> expansionPhotoIds = [];
+    private HashSet<int> playerPhotoIds = [];
     private List<PlayerStatistics> percentages = [];
     private List<ChartItem> trend = [];
     private List<ChartItem> participants = [];
-    private List<ChartItem> winners = [];
     private HighScore? bestScore;
 
     protected override async Task OnParametersSetAsync()
@@ -52,6 +52,7 @@ public partial class GameProfile
 
         history = historyTask.Result
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
+        playerPhotoIds = history.Count == 0 ? [] : await PlayerPhotos.GetAvailablePlayerIdsAsync();
         var scoredPlays = history
             .SelectMany(session => session.Players
                 .Where(player => player.Score.HasValue)
@@ -80,14 +81,11 @@ public partial class GameProfile
         participants = percentages
             .OrderByDescending(player => player.Plays)
             .Take(10)
-            .Select(player => new ChartItem(player.PlayerName, player.Plays))
-            .ToList();
-        winners = percentages
-            .Where(player => player.Wins > 0)
-            .Take(10)
-            .Select(player => new ChartItem(player.PlayerName, player.Wins))
+            .Select(player => new ChartItem(player.PlayerName, player.Plays, player.PlayerId))
             .ToList();
     }
+
+    private static string PlayerProfileHref(ChartItem item) => $"/players/{item.TargetId}";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

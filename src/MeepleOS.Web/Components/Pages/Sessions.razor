@@ -2,6 +2,7 @@
 @inject GameSessionService SessionService
 @inject PlayerService PlayerService
 @inject BoardgamePhotoService Photos
+@inject PlayerPhotoService PlayerPhotos
 @inject NavigationManager Navigation
 <PageTitle>Potjes · MeepleOS</PageTitle>
 <div class="sessions-heading">
@@ -97,7 +98,7 @@ else
                         <h3>@session.BoardGameName <SessionNoteIndicator Notes="@session.Notes" /> <SessionScoreIndicator Players="@session.Players" /></h3>
                         <div class="session-card-players">
                             <span class="session-card-label">Gespeeld met</span>
-                            <span>@string.Join(" · ", session.Players.Select(player => player.PlayerName))</span>
+                            <span class="session-card-player-list">@foreach (var player in session.Players) { <PlayerIdentity PlayerId="@player.PlayerId" Name="@player.PlayerName" HasPhoto="@playerPhotoIds.Contains(player.PlayerId)" /> }</span>
                         </div>
                     </div>
                     <div class="session-card-result">

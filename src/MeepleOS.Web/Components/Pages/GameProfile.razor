@@ -5,6 +5,7 @@
 @inject BoardgamePhotoService Photos
 @inject BoardgameDefaultPhotoService DefaultPhotos
 @inject ExpansionPhotoService ExpansionPhotos
+@inject PlayerPhotoService PlayerPhotos
 
 <PageTitle>@(game?.Name ?? "Bordspel") · MeepleOS</PageTitle>
 @if (game is null)
@@ -112,7 +113,7 @@ else
             else
             {
                 <strong>@bestScore.Score</strong>
-                <small>Door <a href="/players/@bestScore.PlayerId">@bestScore.PlayerName</a> · <a href="/sessions/@bestScore.SessionId">@bestScore.PlayedAt.ToString("dd-MM-yyyy")</a></small>
+                <small>Door <a href="/players/@bestScore.PlayerId"><PlayerIdentity PlayerId="@bestScore.PlayerId" Name="@bestScore.PlayerName" HasPhoto="@playerPhotoIds.Contains(bestScore.PlayerId)" /></a> · <a href="/sessions/@bestScore.SessionId">@bestScore.PlayedAt.ToString("dd-MM-yyyy")</a></small>
             }
         </div>
     </section>
@@ -124,17 +125,18 @@ else
         </section>
         <section class="card profile-panel">
             <div class="profile-panel-heading"><div><h2>Vaste spelers</h2><p>Wie dit spel het vaakst speelt</p></div></div>
-            <BarChart Items="participants" />
+            <BarChart Items="participants" LinkForItem="PlayerProfileHref">
+                <LabelContent Context="item"><PlayerIdentity PlayerId="@item.TargetId!.Value" Name="@item.Label" HasPhoto="@playerPhotoIds.Contains(item.TargetId.Value)" /></LabelContent>
+            </BarChart>
         </section>
         <section class="card profile-panel">
-            <div class="profile-panel-heading"><div><h2>Overwinningen</h2><p>Winnaars van dit bordspel</p></div></div>
-            <BarChart Items="winners" />
+            <div class="profile-panel-heading"><div><h2>Overwinningen</h2><p>Zeges, potjes en winstpercentage per speler</p></div></div>
             @if (percentages.Count > 0)
             {
                 <div class="game-profile-results">
                     @foreach (var player in percentages)
                     {
-                        <div><a href="/players/@player.PlayerId">@player.PlayerName</a><span>@player.Wins / @player.Plays winst · @player.WinPercentage.ToString("0.#")%</span></div>
+                        <a href="/players/@player.PlayerId"><PlayerIdentity PlayerId="@player.PlayerId" Name="@player.PlayerName" HasPhoto="@playerPhotoIds.Contains(player.PlayerId)" /><span>@player.Wins / @player.Plays winst · @player.WinPercentage.ToString("0.#")%</span></a>
                     }
                 </div>
             }
@@ -151,16 +153,14 @@ else
                     @foreach (var expansion in expansions)
                     {
                         var useCount = history.Count(session => session.Expansions.Any(used => used.Id == expansion.Id));
-                        <div>
-                            <a class="game-profile-expansion-link" href="/expansions/@expansion.Id">
+                        <a class="game-profile-expansion-link" href="/expansions/@expansion.Id">
                                 @if (expansionPhotoIds.Contains(expansion.Id))
                                 {
                                     <img src="/expansions/cover/@expansion.Id" alt="" loading="lazy" decoding="async" />
                                 }
                                 <strong>@expansion.Name</strong>
-                            </a>
                             <span>@useCount keer gebruikt</span>
-                        </div>
+                        </a>
                     }
                 </div>
             }

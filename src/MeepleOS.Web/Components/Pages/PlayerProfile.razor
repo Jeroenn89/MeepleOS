@@ -57,7 +57,9 @@ else
     <div class="profile-grid">
         <section class="card profile-panel">
             <div class="profile-panel-heading"><div><h2>Favoriete spellen</h2><p>De spellen die @player.Name het vaakst speelt</p></div></div>
-            <BarChart Items="gameBars" />
+            <BarChart Items="gameBars" LinkForItem="GameProfileHref">
+                <LabelContent Context="item"><span class="bar-identity"><BoardgameCover BoardGameId="@item.TargetId!.Value" HasPhoto="@gamePhotoIds.Contains(item.TargetId.Value)" /><span>@item.Label</span></span></LabelContent>
+            </BarChart>
         </section>
         <section class="card profile-panel">
             <div class="profile-panel-heading"><div><h2>Recente potjes</h2><p>De laatste 10 gespeelde spellen</p></div></div>

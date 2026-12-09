@@ -17,6 +17,7 @@ public partial class Sessions : IAsyncDisposable
 
     private List<GameSessionResult>? history;
     private HashSet<int> boardgamePhotoIds = [];
+    private HashSet<int> playerPhotoIds = [];
     private ElementReference backToTopButton;
     [Inject] private IJSRuntime Js { get; set; } = null!;
     private int visibleCount = PageSize;
@@ -84,6 +85,7 @@ public partial class Sessions : IAsyncDisposable
     {
         history = await SessionService.GetAllAsync();
         boardgamePhotoIds = await Photos.GetAvailableEffectiveGameIdsAsync();
+        playerPhotoIds = await PlayerPhotos.GetAvailablePlayerIdsAsync();
         games = history.GroupBy(session => session.BoardGameId)
             .Select(group => new PlayedGame(group.Key, group.First().BoardGameName))
             .OrderBy(game => game.Name, StringComparer.Create(DutchCulture, ignoreCase: true))

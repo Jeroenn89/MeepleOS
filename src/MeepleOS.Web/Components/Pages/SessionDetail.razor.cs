@@ -16,6 +16,7 @@ public partial class SessionDetail
     GameSessionResult? session;
     private string? photoUrl;
     private HashSet<int> expansionPhotoIds = [];
+    private HashSet<int> playerPhotoIds = [];
     private bool editingNotes;
     private bool savingNotes;
     private string noteDraft = "";
@@ -35,6 +36,8 @@ public partial class SessionDetail
     protected override async Task OnParametersSetAsync()
     {
         session = await Sessions.GetByIdAsync(Id);
+        playerPhotoIds = session is not null && session.Players.Count > 0
+            ? await PlayerPhotos.GetAvailablePlayerIdsAsync() : [];
         photoUrl = session is not null && await Photos.HasEffectiveAsync(session.BoardGameId)
             ? $"/games/cover/{session.BoardGameId}" : null;
         expansionPhotoIds = session is not null && session.Expansions.Count > 0

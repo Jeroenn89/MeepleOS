@@ -8,6 +8,7 @@ public partial class BarChart
 {
     [Parameter] public List<ChartItem> Items { get; set; } = [];
     [Parameter] public Func<ChartItem, string>? LinkForItem { get; set; }
+    [Parameter] public RenderFragment<ChartItem>? LabelContent { get; set; }
 
     private static string ReadableLabel(string label)
     {
