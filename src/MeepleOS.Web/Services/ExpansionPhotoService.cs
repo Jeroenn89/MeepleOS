@@ -81,7 +81,7 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
             };
             db.AccountExpansionPhotos.Add(row);
         }
-        row.Photo = NormalizePhoto(bytes, type);
+        row.Photo = BoardgamePhotoService.NormalizePhoto(bytes, type);
         row.PhotoContentType = type;
         row.PhotoVersion = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
@@ -106,7 +106,7 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
         var row = await db.AccountExpansionPhotos.SingleOrDefaultAsync(x =>
             x.AccountId == accountId && x.ExpansionId == expansionId)
             ?? throw new InvalidOperationException("Deze uitbreiding heeft geen eigen afbeelding om te bewerken.");
-        row.Photo = NormalizePhoto(pngBytes, "image/png");
+        row.Photo = BoardgamePhotoService.NormalizePhoto(pngBytes, "image/png");
         row.PhotoContentType = "image/png";
         row.PhotoVersion = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
@@ -119,7 +119,7 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
         await using var db = await factory.CreateDbContextAsync();
         var expansion = await db.GameExpansions.SingleOrDefaultAsync(x => x.Id == expansionId)
             ?? throw new ArgumentException("Uitbreiding niet gevonden.");
-        expansion.Photo = NormalizePhoto(bytes, type);
+        expansion.Photo = BoardgamePhotoService.NormalizePhoto(bytes, type);
         expansion.PhotoContentType = type;
         expansion.PhotoVersion = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
@@ -145,7 +145,7 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
         var expansion = await db.GameExpansions.SingleOrDefaultAsync(x => x.Id == expansionId &&
             x.Photo != null && x.PhotoContentType != null)
             ?? throw new InvalidOperationException("Deze uitbreiding heeft geen afbeelding om te bewerken.");
-        expansion.Photo = NormalizePhoto(pngBytes, "image/png");
+        expansion.Photo = BoardgamePhotoService.NormalizePhoto(pngBytes, "image/png");
         expansion.PhotoContentType = "image/png";
         expansion.PhotoVersion = Guid.NewGuid().ToString("N");
         await db.SaveChangesAsync();
@@ -164,11 +164,5 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
         if (bytes.Length is 0 or > BoardgamePhotoService.MaxStoredBytes ||
             BoardgamePhotoService.DetectContentType(bytes) != "image/png")
             throw new ArgumentException("De bewerkte afbeelding moet een PNG van maximaal 2 MB zijn.");
-    }
-
-    private static byte[] NormalizePhoto(byte[] bytes, string contentType)
-    {
-        var cropped = CoverDisplayImage.CropTransparentMargins(bytes, contentType);
-        return cropped is { Length: <= BoardgamePhotoService.MaxStoredBytes } ? cropped : bytes;
     }
 }

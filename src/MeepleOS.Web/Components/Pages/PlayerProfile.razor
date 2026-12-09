@@ -2,6 +2,7 @@
 @inject PlayerService Players
 @inject GameSessionService Sessions
 @inject PlayerPhotoService Photos
+@inject BoardgamePhotoService GamePhotos
 
 <PageTitle>@(player?.Name ?? "Speler") · MeepleOS</PageTitle>
 @if (player is null)
@@ -71,6 +72,7 @@ else
                     {
                         var won = session.Players.Any(participant => participant.PlayerId == Id && participant.IsWinner);
                         <a href="/sessions/@session.Id">
+                            <BoardgameCover BoardGameId="@session.BoardGameId" HasPhoto="@gamePhotoIds.Contains(session.BoardGameId)" />
                             <span class="profile-record-main"><strong>@session.BoardGameName <SessionNoteIndicator Notes="@session.Notes" /> <SessionExpansionIndicator Expansions="@session.Expansions" /> <SessionScoreIndicator Players="@session.Players" /></strong><small>@session.PlayedAt.ToString("dd-MM-yyyy")</small></span>
                             @if (won)
                             {

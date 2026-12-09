@@ -1084,6 +1084,9 @@ input.photo-crop-zoom[type=range], .photo-crop-zoom input[type=range] { width: 1
 .profile-record-list, .profile-score-list, .game-profile-expansions, .game-profile-results { display: grid; }
 .profile-record-list a, .profile-score-list a { display: flex; align-items: center; gap: .8rem; padding: .75rem .25rem; border-top: 1px solid var(--line-soft); color: var(--ink); text-decoration: none; }
 .profile-record-list a:hover, .profile-score-list a:hover { background: var(--paper); text-decoration: none; }
+.boardgame-cover { display: grid; place-items: center; width: 64px; height: 72px; flex: none; overflow: hidden; border: 1px solid var(--line-soft); border-radius: .55rem; background: var(--surface-deep); }
+.boardgame-cover img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.boardgame-cover-placeholder { max-width: 7em; padding: .3rem; color: var(--muted); font-size: .64rem; font-weight: 700; line-height: 1.2; text-align: center; }
 .profile-record-main, .profile-score-list a > span { display: grid; gap: .2rem; min-width: 0; flex: 1; }
 .profile-record-main strong, .profile-score-list strong { overflow-wrap: anywhere; }
 .profile-record-main small, .profile-score-list small { color: var(--muted); }
@@ -1309,7 +1312,9 @@ input.photo-crop-zoom[type=range], .photo-crop-zoom input[type=range] { width: 1
 .dashboard-year-actions { display: flex; align-items: end; gap: .75rem; }
 .dashboard-year-actions a { padding-bottom: .45rem; font-weight: 700; white-space: nowrap; }
 .dashboard-year-actions .filter-clear-button { margin-bottom: .3rem; }
-.recent-sessions p { margin: 0 0 1.25rem; line-height: 1.5; }
+.recent-session { display: flex; align-items: center; gap: .85rem; padding: .65rem 0; border-top: 1px solid var(--line-soft); }
+.recent-session-cover { flex: none; border-radius: .55rem; }
+.recent-session p { min-width: 0; margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .recent-sessions small { color: var(--muted); }
 .dashboard-winner-name { color: #A66400; font-weight: 800; }
 .ranking-filter {
@@ -1612,11 +1617,14 @@ input.photo-crop-zoom[type=range], .photo-crop-zoom input[type=range] { width: 1
 .wheel-legend li { display: flex; align-items: center; gap: .55rem; min-width: 0; font-size: .9rem; overflow-wrap: anywhere; }
 .wheel-legend-color { width: 16px; height: 16px; flex: none; border-radius: .25rem; }
 .wheel-result { display: grid; justify-items: center; gap: .4rem; max-width: 520px; margin: 1.5rem auto 0; padding: 1.25rem; border: 1px solid var(--accent-light); border-radius: .8rem; background: var(--surface); box-shadow: 0 4px 18px #533C2910; }
-.wheel-result > span { color: var(--accent-strong); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.wheel-result-cover { width: 112px; height: 132px; margin-bottom: .35rem; }
+.wheel-result-cover .boardgame-cover-placeholder, .wheel-popup-cover .boardgame-cover-placeholder { font-size: .8rem; }
+.wheel-result > span:not(.boardgame-cover) { color: var(--accent-strong); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .wheel-result h2 { margin: 0; font-size: clamp(1.4rem,4vw,2rem); overflow-wrap: anywhere; }
 .wheel-result p { margin: 0 0 .6rem; color: var(--muted); }
 .wheel-popup-backdrop { position: fixed; z-index: 1000; inset: 0; display: flex; justify-content: center; align-items: center; align-items: safe center; overflow-x: hidden; overflow-y: auto; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); background: #24170EB3; }
 .wheel-popup { position: relative; flex: none; width: 100%; max-width: 520px; max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 2.5rem 2rem 2rem; border: 1px solid var(--accent-light); border-radius: 1rem; background: var(--surface); box-shadow: 0 22px 70px #24170E66; text-align: center; }
+.wheel-popup-cover { position: relative; z-index: 1; width: 152px; height: 176px; margin: 0 auto 1rem; }
 .wheel-popup-confetti { position: absolute; z-index: 0; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .wheel-popup-confetti span { position: absolute; top: -15px; display: block; width: 8px; height: 13px; opacity: 0; clip-path: polygon(7% 0,100% 5%,88% 100%,0 89%); animation: wheel-paper-confetti 1.8s var(--delay) ease-out both; }
 .wheel-popup-confetti span:nth-child(3n) { width: 12px; height: 7px; clip-path: polygon(0 10%,100% 0,90% 100%,8% 85%); }
@@ -1647,6 +1655,8 @@ input.photo-crop-zoom[type=range], .photo-crop-zoom input[type=range] { width: 1
 }
 
 @media(max-width:600px) {
+    .profile-record-list .boardgame-cover, .recent-session .boardgame-cover { width: 52px; height: 62px; }
+    .wheel-popup-cover { width: 112px; height: 132px; }
     .wheel-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .wheel-match-count { grid-column: 1 / -1; }
     .wheel-stage { padding: 1rem .65rem; }

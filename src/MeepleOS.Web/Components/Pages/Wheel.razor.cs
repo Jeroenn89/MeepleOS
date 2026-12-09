@@ -13,6 +13,7 @@ public partial class Wheel : IDisposable
     ];
 
     private List<BoardgameResult>? games;
+    private HashSet<int> gamePhotoIds = [];
     private List<BoardgameResult> wheelGames = [];
     private BoardgameResult? selectedGame;
     private bool showResultPopup;
@@ -75,6 +76,7 @@ public partial class Wheel : IDisposable
     protected override async Task OnInitializedAsync()
     {
         games = await GameService.GetCollectionAsync();
+        gamePhotoIds = games.Count == 0 ? [] : await Photos.GetAvailableEffectiveGameIdsAsync();
         RebuildWheel();
     }
 

@@ -180,7 +180,7 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
     private static string ToDataUrl(byte[] bytes, string contentType) =>
         $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
 
-    private static byte[] NormalizePhoto(byte[] bytes, string contentType)
+    internal static byte[] NormalizePhoto(byte[] bytes, string contentType)
     {
         var cropped = CoverDisplayImage.CropTransparentMargins(bytes, contentType);
         return cropped is { Length: <= MaxStoredBytes } ? cropped : bytes;

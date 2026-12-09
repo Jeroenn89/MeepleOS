@@ -9,6 +9,7 @@ public partial class Home
     private static readonly CultureInfo Dutch = CultureInfo.GetCultureInfo("nl-NL");
     private List<DashboardPlayResult>? history;
     private List<GameSessionResult> recentSessions = [];
+    private HashSet<int> gamePhotoIds = [];
     private int playerCount;
     private int gameCount;
     private long estimatedMinutes;
@@ -35,6 +36,7 @@ public partial class Home
         var players = await Players.GetAllAsync();
         history = await Sessions.GetDashboardPlaysAsync();
         recentSessions = await Sessions.GetRecentAsync(6);
+        gamePhotoIds = recentSessions.Count == 0 ? [] : await Photos.GetAvailableEffectiveGameIdsAsync();
         gameCount = games.Count;
         playerCount = players.Count;
         var minutesByGame = games.ToDictionary(game => game.Id, game => game.EstimatedMinutes);

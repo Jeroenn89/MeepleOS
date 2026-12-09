@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using MeepleOS.BusinessLayer.Repositories;
 using MeepleOS.BusinessLayer.Services;
 using MeepleOS.DataLayer.Data.Context;
@@ -87,13 +88,10 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
         db.AccountGameSessions.Add(new AccountGameSession { AccountId = accountId, GameSession = session });
         var linkedAccounts = await db.Players.Where(x => playerIds.Contains(x.Id) && x.AccountId != null)
             .Select(x => x.AccountId!).Distinct().ToListAsync();
-        foreach (var linkedId in linkedAccounts.Where(x => x != accountId))
-        {
+        var otherAccounts = linkedAccounts.Where(x => x != accountId).ToArray();
+        foreach (var linkedId in otherAccounts)
             db.AccountGameSessions.Add(new AccountGameSession { AccountId = linkedId, GameSession = session });
-            foreach (var playerId in playerIds)
-                if (!await db.AccountPlayers.AnyAsync(x => x.AccountId == linkedId && x.PlayerId == playerId))
-                    db.AccountPlayers.Add(new AccountPlayer { AccountId = linkedId, PlayerId = playerId });
-        }
+        await LinkPlayersAsync(db, otherAccounts, playerIds);
         await db.SaveChangesAsync();
 
         return await GetByIdAsync(db, session.Id);
@@ -121,15 +119,7 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
         return await query
             .OrderByDescending(x => x.PlayedAt)
             .ThenByDescending(x => x.Id)
-            .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                    .ThenBy(p => p.Position)
-                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
-                    .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
-                        p.Score, p.Position, p.IsWinner)).ToList(),
-                x.Expansions.OrderBy(e => e.GameExpansionId)
-                    .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
-                        e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList()))
+            .Select(SessionResultProjection)
             .ToListAsync();
     }
 
@@ -171,15 +161,7 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
         await using var db = await dbFactory.CreateDbContextAsync();
         return await AccessibleSessions(db, accountId).AsNoTracking()
             .OrderByDescending(x => x.PlayedAt).ThenByDescending(x => x.Id).Take(count)
-            .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                    .ThenBy(p => p.Position)
-                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
-                    .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
-                        p.Score, p.Position, p.IsWinner)).ToList(),
-                x.Expansions.OrderBy(e => e.GameExpansionId)
-                    .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
-                        e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList()))
+            .Select(SessionResultProjection)
             .ToListAsync();
     }
 
@@ -190,15 +172,7 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
         return await AccessibleSessions(db, accountId)
             .AsNoTracking()
             .Where(x => x.Id == id)
-            .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                    .ThenBy(p => p.Position)
-                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
-                    .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
-                        p.Score, p.Position, p.IsWinner)).ToList(),
-                x.Expansions.OrderBy(e => e.GameExpansionId)
-                    .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
-                        e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList()))
+            .Select(SessionResultProjection)
             .SingleOrDefaultAsync();
     }
 
@@ -280,15 +254,11 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
         if (session.CreatedByAccountId is { } creatorId)
             linkedAccountIds.Add(creatorId);
         var existingLinks = await db.AccountGameSessions.Where(x => x.GameSessionId == id).ToListAsync();
+        var existingAccountIds = existingLinks.Select(x => x.AccountId).ToHashSet();
         db.AccountGameSessions.RemoveRange(existingLinks.Where(x => !linkedAccountIds.Contains(x.AccountId)));
-        foreach (var linkedId in linkedAccountIds.Where(x => existingLinks.All(a => a.AccountId != x)))
+        foreach (var linkedId in linkedAccountIds.Where(x => !existingAccountIds.Contains(x)))
             db.AccountGameSessions.Add(new AccountGameSession { AccountId = linkedId, GameSessionId = id });
-        foreach (var linkedId in linkedAccountIds)
-        {
-            foreach (var playerId in ids)
-                if (!await db.AccountPlayers.AnyAsync(x => x.AccountId == linkedId && x.PlayerId == playerId))
-                    db.AccountPlayers.Add(new AccountPlayer { AccountId = linkedId, PlayerId = playerId });
-        }
+        await LinkPlayersAsync(db, linkedAccountIds, ids);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
@@ -315,18 +285,36 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             (db.AccountGameSessions.Any(a => a.AccountId == accountId && a.GameSessionId == x.Id) &&
              x.Players.Any(p => p.Player.AccountId == accountId)));
 
+    private static async Task LinkPlayersAsync(MeepleDbContext db, IReadOnlyCollection<string> accountIds,
+        IReadOnlyCollection<int> playerIds)
+    {
+        if (accountIds.Count == 0 || playerIds.Count == 0) return;
+
+        var existing = (await db.AccountPlayers.AsNoTracking()
+            .Where(x => accountIds.Contains(x.AccountId) && playerIds.Contains(x.PlayerId))
+            .Select(x => new { x.AccountId, x.PlayerId }).ToListAsync())
+            .Select(x => (x.AccountId, x.PlayerId)).ToHashSet();
+        foreach (var accountId in accountIds)
+        foreach (var playerId in playerIds)
+            if (!existing.Contains((accountId, playerId)))
+                db.AccountPlayers.Add(new AccountPlayer { AccountId = accountId, PlayerId = playerId });
+    }
+
+    private static readonly Expression<Func<GameSession, GameSessionResult>> SessionResultProjection =
+        x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
+            x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
+                .ThenBy(p => p.Position)
+                .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
+                .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
+                    p.Score, p.Position, p.IsWinner)).ToList(),
+            x.Expansions.OrderBy(e => e.GameExpansionId)
+                .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
+                    e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList());
+
     private static async Task<GameSessionResult> GetByIdAsync(MeepleDbContext db, int id) =>
         await db.GameSessions
             .AsNoTracking()
             .Where(x => x.Id == id)
-            .Select(x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-                x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                    .ThenBy(p => p.Position)
-                    .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
-                    .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
-                        p.Score, p.Position, p.IsWinner)).ToList(),
-                x.Expansions.OrderBy(e => e.GameExpansionId)
-                    .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
-                        e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList()))
+            .Select(SessionResultProjection)
             .SingleAsync();
 }

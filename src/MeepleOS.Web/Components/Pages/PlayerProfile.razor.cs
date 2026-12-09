@@ -13,6 +13,7 @@ public partial class PlayerProfile
     private PlayerResult? player;
     private string? photoUrl;
     private HashSet<int> photoIds = [];
+    private HashSet<int> gamePhotoIds = [];
     private string? photoMessage;
     private bool photoError;
     private bool photoBusy;
@@ -47,6 +48,7 @@ public partial class PlayerProfile
 
         history = (await Sessions.GetAllAsync(playerId: Id))
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
+        gamePhotoIds = history.Count == 0 ? [] : await GamePhotos.GetAvailableEffectiveGameIdsAsync();
         rivalries = RivalryCalculator.Calculate(Id, history);
         rivalSearch = "";
         scoredSessions = history.Where(session => session.Players.Any(participant => participant.PlayerId == Id && participant.Score.HasValue)).ToList();

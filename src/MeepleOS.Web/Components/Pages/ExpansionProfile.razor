@@ -74,7 +74,7 @@ else
                 </section>
             </div>
         }
-    <section class="profile-metrics game-profile-metrics" aria-label="Uitbreidingscijfers">
+    <section class="profile-metrics" aria-label="Uitbreidingscijfers">
         <div class="card profile-metric"><span>Gebruikte potjes</span><strong>@history.Count</strong></div>
         <div class="card profile-metric"><span>Laatst gebruikt</span><strong class="profile-date-value">@(history.Count == 0 ? "—" : history[0].PlayedAt.ToString("dd-MM-yyyy"))</strong></div>
         <div class="card profile-metric"><span>Verschillende spelers</span><strong>@history.SelectMany(x => x.Players).Select(x => x.PlayerId).Distinct().Count()</strong></div>

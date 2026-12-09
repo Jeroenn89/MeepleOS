@@ -1,0 +1,16 @@
+<span class="boardgame-cover @Class" aria-hidden="true">
+    @if (HasPhoto)
+    {
+        <img src="/games/cover/@BoardGameId" alt="" loading="lazy" decoding="async" />
+    }
+    else
+    {
+        <span class="boardgame-cover-placeholder">Geen afbeelding</span>
+    }
+</span>
+
+@code {
+    [Parameter] public int BoardGameId { get; set; }
+    [Parameter] public bool HasPhoto { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+}
