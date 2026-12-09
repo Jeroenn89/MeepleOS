@@ -3,6 +3,7 @@
 @inject GameExpansionService Expansions
 @inject GameSessionService Sessions
 @inject ExpansionPhotoService Photos
+@inject PlayerPhotoService PlayerPhotos
 @inject IJSRuntime Js
 
 <PageTitle>@(expansion?.Name ?? "Uitbreiding") · MeepleOS</PageTitle>
@@ -81,8 +82,24 @@ else
     </section>
     <div class="profile-grid">
         <section class="card profile-panel profile-panel-wide"><div class="profile-panel-heading"><div><h2>Speeltrend</h2><p>Potjes per maand met deze uitbreiding</p></div></div><BarChart Items="trend" /></section>
-        <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Vaste spelers</h2><p>Wie deze uitbreiding het vaakst speelt</p></div></div><BarChart Items="participants" /></section>
-        <section class="card profile-panel"><div class="profile-panel-heading"><div><h2>Overwinningen</h2><p>Winnaars van potjes met deze uitbreiding</p></div></div><BarChart Items="winners" /></section>
+        <section class="card profile-panel">
+            <div class="profile-panel-heading"><div><h2>Vaste spelers</h2><p>Wie deze uitbreiding het vaakst speelt</p></div></div>
+            <BarChart Items="participants" LinkForItem="PlayerProfileHref">
+                <LabelContent Context="item"><PlayerIdentity PlayerId="@item.TargetId!.Value" Name="@item.Label" HasPhoto="@playerPhotoIds.Contains(item.TargetId.Value)" /></LabelContent>
+            </BarChart>
+        </section>
+        <section class="card profile-panel">
+            <div class="profile-panel-heading"><div><h2>Overwinningen</h2><p>Zeges, potjes en winstpercentage per speler</p></div></div>
+            @if (playerStatistics.Count > 0)
+            {
+                <div class="game-profile-results">
+                    @foreach (var player in playerStatistics)
+                    {
+                        <a href="/players/@player.PlayerId"><PlayerIdentity PlayerId="@player.PlayerId" Name="@player.PlayerName" HasPhoto="@playerPhotoIds.Contains(player.PlayerId)" /><span>@player.Wins / @player.Plays winst · @player.WinPercentage.ToString("0.#")%</span></a>
+                    }
+                </div>
+            }
+        </section>
         <section class="card profile-panel profile-panel-wide">
             <div class="profile-panel-heading"><div><h2>Recente potjes</h2><p>De laatste 8 keer met deze uitbreiding</p></div><a href="/sessions">Alle potjes →</a></div>
             @if (history.Count == 0) { <p class="profile-muted">Deze uitbreiding is nog niet gebruikt in een potje.</p> }
@@ -107,7 +124,8 @@ else
     private List<GameSessionResult> history = [];
     private List<ChartItem> trend = [];
     private List<ChartItem> participants = [];
-    private List<ChartItem> winners = [];
+    private List<PlayerStatistics> playerStatistics = [];
+    private HashSet<int> playerPhotoIds = [];
     private ExpansionPhotoState photoState = new(false, false);
     private bool hasPhoto => photoState.HasOwnPhoto || photoState.HasDefaultPhoto;
     private bool photoBusy;
@@ -129,13 +147,20 @@ else
         history = (await Sessions.GetAllAsync(boardGameId: expansion.BoardGameId))
             .Where(x => x.Expansions.Any(e => e.Id == Id))
             .OrderByDescending(x => x.PlayedAt).ThenByDescending(x => x.Id).ToList();
+        playerPhotoIds = history.Count == 0 ? [] : await PlayerPhotos.GetAvailablePlayerIdsAsync();
         trend = history.GroupBy(x => x.PlayedAt.ToString("yyyy-MM"))
             .OrderBy(x => x.Key).Select(x => new ChartItem(x.Key, x.Count())).ToList();
-        participants = history.SelectMany(x => x.Players).GroupBy(x => x.PlayerName)
-            .OrderByDescending(x => x.Count()).Take(10).Select(x => new ChartItem(x.Key, x.Count())).ToList();
-        winners = history.SelectMany(x => x.Players).Where(x => x.IsWinner).GroupBy(x => x.PlayerName)
-            .OrderByDescending(x => x.Count()).Take(10).Select(x => new ChartItem(x.Key, x.Count())).ToList();
+        playerStatistics = history.SelectMany(x => x.Players)
+            .GroupBy(x => x.PlayerId)
+            .Select(group => new PlayerStatistics(group.Key, group.First().PlayerName,
+                group.Count(), group.Count(player => player.IsWinner),
+                100d * group.Count(player => player.IsWinner) / group.Count()))
+            .OrderByDescending(player => player.Wins).ToList();
+        participants = playerStatistics.OrderByDescending(player => player.Plays).Take(10)
+            .Select(player => new ChartItem(player.PlayerName, player.Plays, player.PlayerId)).ToList();
     }
+
+    private static string PlayerProfileHref(ChartItem item) => $"/players/{item.TargetId}";
 
     private async Task ToggleCollection()
     {
