@@ -1,4 +1,5 @@
 using MeepleOS.BusinessLayer.Services;
+using MeepleOS.Web.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
@@ -6,6 +7,8 @@ namespace MeepleOS.Web.Components.Pages;
 
 public partial class Wheel : IDisposable
 {
+    [Inject] private BoardgamePhotoService Photos { get; set; } = null!;
+
     private static readonly string[] SegmentColors =
     [
         "var(--wheel-1)", "var(--wheel-2)", "var(--wheel-3)", "var(--wheel-4)",
