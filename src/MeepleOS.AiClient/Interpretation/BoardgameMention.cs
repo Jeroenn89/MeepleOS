@@ -23,12 +23,19 @@ internal static class BoardgameMention
                 && other.Name.Length > game.Name.Length && Mentioned(command, other.Name)
                 && Mentioned(other.Name, game.Name)))
             .ToArray();
-        if (explicitGames.Length > 1) return new Result(null, null, explicitGames);
+        if (explicitGames.Length > 1)
+        {
+            return new Result(null, null, explicitGames);
+        }
+
         var phrases = Phrases(command)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (phrases.Length == 0)
+        {
             phrases = catalog.Boardgames.Where(game => Mentioned(command, game.Name))
                 .Select(game => game.Name).ToArray();
+        }
+
         var scored = catalog.Boardgames.Select(game => new
         {
             Game = game,
@@ -37,7 +44,11 @@ internal static class BoardgameMention
                 .OrderBy(candidate => candidate.Score).ThenByDescending(candidate => candidate.Phrase.Length).ToArray()
         }).Where(candidate => candidate.Matches.Length > 0)
             .OrderBy(candidate => candidate.Matches[0].Score).ToArray();
-        if (scored.Length == 0) return new Result(null, null, []);
+        if (scored.Length == 0)
+        {
+            return new Result(null, null, []);
+        }
+
         var best = scored[0].Matches[0].Score;
         var tied = scored.Where(candidate => candidate.Matches[0].Score == best).Select(candidate => candidate.Game).ToArray();
         return tied.Length == 1
@@ -52,7 +63,11 @@ internal static class BoardgameMention
     {
         var scored = catalog.Boardgames.Select(game => (Game: game, Score: GameTitleMatcher.SearchScore(name, game.Name)))
             .Where(candidate => candidate.Score.HasValue).OrderBy(candidate => candidate.Score).ToArray();
-        if (scored.Length == 0) return new Result(null, null, []);
+        if (scored.Length == 0)
+        {
+            return new Result(null, null, []);
+        }
+
         var tied = scored.Where(candidate => candidate.Score == scored[0].Score).Select(candidate => candidate.Game).ToArray();
         return tied.Length == 1 ? new Result(tied[0], name, []) : new Result(null, null, tied);
     }
@@ -73,26 +88,41 @@ internal static class BoardgameMention
         {
             if (action.Kind == "add_boardgame"
                 && (string.IsNullOrWhiteSpace(action.Name) || GameTitleMatcher.SearchScore(action.Name, game.Name).HasValue))
+            {
                 action.Name = game.Name;
+            }
+
             if (action.Kind == "record_session"
                 && (string.IsNullOrWhiteSpace(action.Boardgame) || GameTitleMatcher.SearchScore(action.Boardgame, game.Name).HasValue))
+            {
                 action.Boardgame = game.Name;
+            }
+
             if (singleBoardgameMutation && (action.Kind is "update_boardgame" or "delete_boardgame"))
+            {
                 action.Id = game.Id;
+            }
         }
     }
 
     private static IEnumerable<string> Phrases(string command)
     {
         foreach (Match match in AfterCue.Matches(command))
+        {
             yield return match.Groups["name"].Value.Trim();
+        }
+
         foreach (var pattern in new[] { BeforePlayed, BeforeAction })
+        {
             foreach (Match match in pattern.Matches(command))
             {
                 var words = match.Groups["name"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 for (var count = 1; count <= Math.Min(words.Length, 6); count++)
+                {
                     yield return string.Join(' ', words[^count..]);
+                }
             }
+        }
     }
 
     private static bool Mentioned(string command, string name) => Regex.IsMatch(command,

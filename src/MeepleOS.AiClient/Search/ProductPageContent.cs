@@ -24,15 +24,28 @@ internal static class ProductPageContent
         var duration = lines.Select(line => DurationSpecification.Match(line)).FirstOrDefault(match => match.Success);
         var facts = new List<string>();
         if (players is { Success: true })
+        {
             facts.Add($"Spelers: {players.Groups["min"].Value}-{players.Groups["max"].Value}.");
+        }
+
         if (duration is { Success: true })
+        {
             facts.Add($"Speelduur: {duration.Groups["minutes"].Value} minuten.");
+        }
 
         var selected = lines.Where(line => line.StartsWith('#') || Relevant.IsMatch(line))
             .Select(line => line.Length > 700 ? line[..700] : line).ToArray();
         var pageText = string.Join("\n", selected);
-        if (pageText.Length < 200) pageText = string.Join("\n", lines);
-        if (pageText.Length > 7500) pageText = pageText[..7500];
+        if (pageText.Length < 200)
+        {
+            pageText = string.Join("\n", lines);
+        }
+
+        if (pageText.Length > 7500)
+        {
+            pageText = pageText[..7500];
+        }
+
         return hit with
         {
             Content = $"Productpagina:\n{pageText}\nZoekfragment: {hit.Content}",

@@ -38,16 +38,25 @@
 
     private void Open()
     {
-        if (isOpen) return;
+        if (isOpen)
+        {
+            return;
+        }
         isOpen = true;
         focusClose = true;
     }
 
     private async Task CloseAsync()
     {
-        if (isClosing) return;
+        if (isClosing)
+        {
+            return;
+        }
         isClosing = true;
-        if (openingAnimation is not null) await openingAnimation;
+        if (openingAnimation is not null)
+        {
+            await openingAnimation;
+        }
         await JS.InvokeVoidAsync("meeplePhotoLightbox.close", triggerButton, backdrop, fullImage);
         isOpen = false;
         isClosing = false;

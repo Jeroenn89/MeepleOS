@@ -16,7 +16,9 @@ public partial class BarChart
             || !int.TryParse(label[..4], out var year)
             || !int.TryParse(label[5..], out var month)
             || month is < 1 or > 12)
+        {
             return label;
+        }
 
         return new DateTime(year, month, 1).ToString("MMMM yyyy", CultureInfo.GetCultureInfo("nl-NL"));
     }

@@ -24,9 +24,15 @@ public sealed partial class TavilyGameSearch(HttpClient http, string apiKey, Act
 
         var terms = new List<string>();
         if (missingFacts.Any(fact => fact.Contains("spelers", StringComparison.OrdinalIgnoreCase)))
+        {
             terms.Add("player count");
+        }
+
         if (missingFacts.Any(fact => fact.Contains("speelduur", StringComparison.OrdinalIgnoreCase)))
+        {
             terms.Add("playing time minutes");
+        }
+
         if (terms.Count == 0)
         {
             onTrace?.Invoke("Tavily overgeslagen: geen zoektermen voor de ontbrekende spelgegevens.");
@@ -38,7 +44,9 @@ public sealed partial class TavilyGameSearch(HttpClient http, string apiKey, Act
         {
             firstHits = await SearchInitialAndOfficialAsync(game, missingFacts, excludedBggIds, ct);
             if (HasCompleteTrustedSource(firstHits, game, missingFacts))
+            {
                 return firstHits;
+            }
         }
 
         var searchTerms = string.Join(" ", terms);
@@ -56,12 +64,18 @@ public sealed partial class TavilyGameSearch(HttpClient http, string apiKey, Act
         bggResults = bggResults.Where(hit => BggId(hit) is not { } id || !excludedBggIds.Contains(id)).ToArray();
         var queryCount = 1;
         foreach (var hit in bggResults)
+        {
             onTrace?.Invoke($"BGG-kandidaat {hit.Url}: {(IsMatchingBgg(hit, game) ? "passende spelpagina" : "geen passende spelpagina")}.");
+        }
+
         var bgg = SelectBgg(firstHits.Where(IsBgg).Concat(bggResults), game);
         if (bgg.Count == 0)
+        {
             onTrace?.Invoke(bggResults.Count == 0
                 ? "BGG-zoekopdracht gaf geen resultaten."
                 : $"BGG-zoekopdracht gaf {bggResults.Count} resultaten, maar geen passend basisspel.");
+        }
+
         if (bgg.Count > 0 && GameTitleMatcher.Tokens(game, ignoreWords: true).Length == 1
             && BggScore(bgg[0], game) > 0)
         {
@@ -93,15 +107,22 @@ public sealed partial class TavilyGameSearch(HttpClient http, string apiKey, Act
         var hits = MergeHits(bgg.Concat(firstHits.Where(hit => !IsBgg(hit)))
             .Concat(general.Where(hit => !IsBgg(hit) && IsMatchingGeneral(hit, game))));
         if (hits.Count == 0)
+        {
             onTrace?.Invoke(general.Count == 0
                 ? "Ook de algemene zoekopdracht gaf geen resultaten."
                 : $"De algemene zoekopdracht gaf {general.Count} resultaten, maar geen passende spelpagina.");
+        }
+
         if (missingFacts.All(fact => GameSearchEvidence.HasFact(hits, fact)))
+        {
             return hits;
+        }
 
         var unresolved = missingFacts.Where(fact => !GameSearchEvidence.HasFact(hits, fact)).ToArray();
         if (unresolved.Length == 0 || queryCount >= 4)
+        {
             return hits;
+        }
 
         var unresolvedTerms = string.Join(" ", unresolved.Select(fact => fact == "speelduur" ? "playing time minutes" : "players"));
         var retryQuery = bgg.Count > 0 && !searchedBggId
@@ -121,7 +142,9 @@ public sealed partial class TavilyGameSearch(HttpClient http, string apiKey, Act
         if (string.IsNullOrWhiteSpace(alternativeGameName)
             || game.Equals(alternativeGameName, StringComparison.OrdinalIgnoreCase)
             || preferredBggId is not null)
+        {
             return SearchAsync(game, missingFacts, preferredBggId, excludedBggIds, ct);
+        }
 
         return SearchTranslatedAsync(game, alternativeGameName, missingFacts, excludedBggIds, ct);
     }
@@ -143,10 +166,18 @@ public sealed partial class TavilyGameSearch(HttpClient http, string apiKey, Act
         IReadOnlyCollection<string> missingFacts, IReadOnlyCollection<int> excludedBggIds, CancellationToken ct)
     {
         var first = await InitialSearchAsync(game, excludedBggIds, ct);
-        if (HasCompleteTrustedSource(first, game, missingFacts)) return first;
+        if (HasCompleteTrustedSource(first, game, missingFacts))
+        {
+            return first;
+        }
+
         var official = first.FirstOrDefault(hit => GameSearchEvidence.IsPublisherSource(hit)
             && IsMatchingGeneral(hit, game));
-        if (official is null) return first;
+        if (official is null)
+        {
+            return first;
+        }
+
         var rawPage = await searchClient.ExtractAsync(official.Url, ct);
         if (!string.IsNullOrWhiteSpace(rawPage))
         {

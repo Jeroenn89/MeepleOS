@@ -37,7 +37,11 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         await using var db = await dbFactory.CreateDbContextAsync();
         foreach (var id in await db.Boardgames.AsNoTracking()
             .Where(x => x.DefaultPhoto != null && x.DefaultPhotoContentType != null)
-            .Select(x => x.Id).ToListAsync()) ids.Add(id);
+            .Select(x => x.Id).ToListAsync())
+        {
+            ids.Add(id);
+        }
+
         return ids;
     }
 
@@ -62,7 +66,11 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
 
     public async Task<bool> HasEffectiveAsync(int boardGameId)
     {
-        if (await HasAsync(boardGameId)) return true;
+        if (await HasAsync(boardGameId))
+        {
+            return true;
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.Boardgames.AsNoTracking().AnyAsync(x => x.Id == boardGameId
             && x.DefaultPhoto != null && x.DefaultPhotoContentType != null);
@@ -71,7 +79,10 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
     public async Task SetAsync(int boardGameId, byte[] bytes)
     {
         if (bytes.Length is 0 or > MaxStoredBytes)
+        {
             throw new ArgumentException("De verwerkte afbeelding is te groot.");
+        }
+
         var contentType = DetectContentType(bytes)
             ?? throw new ArgumentException("Kies een PNG-, JPEG- of WebP-afbeelding.");
 
@@ -84,10 +95,15 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
             var played = await db.SessionPlayers.AnyAsync(x => x.GameSession.BoardGameId == boardGameId
                 && x.Player.AccountId == accountId);
             if (!played)
+            {
                 throw new InvalidOperationException("Bordspel niet gevonden in jouw account.");
+            }
+
             accountGame = new AccountBoardgame
             {
-                AccountId = accountId, BoardGameId = boardGameId, IsOwned = false
+                AccountId = accountId,
+                BoardGameId = boardGameId,
+                IsOwned = false
             };
             db.AccountBoardgames.Add(accountGame);
         }
@@ -106,14 +122,19 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         }
         await db.SaveChangesAsync();
         if (search is not null)
+        {
             await db.BoardgamePhotoCandidates.Where(x => x.AccountId == accountId
                 && x.BoardGameId == boardGameId).ExecuteDeleteAsync();
+        }
     }
 
     public async Task SetWithoutBackgroundAsync(int boardGameId, byte[] pngBytes)
     {
         if (pngBytes.Length is 0 or > MaxStoredBytes || DetectContentType(pngBytes) != "image/png")
+        {
             throw new ArgumentException("De bewerkte afbeelding moet een PNG van maximaal 2 MB zijn.");
+        }
+
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         var row = await db.AccountBoardgames.SingleOrDefaultAsync(x => x.AccountId == accountId
@@ -129,7 +150,10 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
     public async Task SetIfMissingAsync(int boardGameId, byte[] bytes)
     {
         if (bytes.Length is 0 or > MaxStoredBytes || DetectContentType(bytes) is null)
+        {
             throw new ArgumentException("Deze afbeelding kon niet worden opgeslagen.");
+        }
+
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         var row = await db.AccountBoardgames.SingleOrDefaultAsync(x =>
@@ -138,12 +162,19 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         {
             var played = await db.SessionPlayers.AnyAsync(x => x.GameSession.BoardGameId == boardGameId
                 && x.Player.AccountId == accountId);
-            if (!played) throw new InvalidOperationException("Bordspel niet gevonden in jouw account.");
+            if (!played)
+            {
+                throw new InvalidOperationException("Bordspel niet gevonden in jouw account.");
+            }
+
             row = new AccountBoardgame { AccountId = accountId, BoardGameId = boardGameId, IsOwned = false };
             db.AccountBoardgames.Add(row);
         }
         if (row.Photo is not null)
+        {
             throw new InvalidOperationException("Dit spel heeft inmiddels een afbeelding.");
+        }
+
         var contentType = DetectContentType(bytes)!;
         row.Photo = NormalizePhoto(bytes, contentType);
         row.PhotoContentType = contentType;
@@ -173,8 +204,10 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
         }
         await db.SaveChangesAsync();
         if (search is not null)
+        {
             await db.BoardgamePhotoCandidates.Where(x => x.AccountId == accountId
                 && x.BoardGameId == boardGameId).ExecuteDeleteAsync();
+        }
     }
 
     private static string ToDataUrl(byte[] bytes, string contentType) =>
@@ -189,11 +222,20 @@ public sealed class BoardgamePhotoService(IDbContextFactory<MeepleDbContext> dbF
     internal static string? DetectContentType(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length >= 8 && bytes[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+        {
             return "image/png";
+        }
+
         if (bytes.Length >= 3 && bytes[..3].SequenceEqual(new byte[] { 255, 216, 255 }))
+        {
             return "image/jpeg";
+        }
+
         if (bytes.Length >= 12 && bytes[..4].SequenceEqual("RIFF"u8) && bytes[8..12].SequenceEqual("WEBP"u8))
+        {
             return "image/webp";
+        }
+
         return null;
     }
 }

@@ -23,11 +23,15 @@ public sealed partial class CommandProcessor
             }
             foreach (var action in sourcedPlan.Actions.Where(action => action.Kind == "record_session"
                 && action.Boardgame is not null && ContainsGameName(action.Boardgame, newGame)))
+            {
                 action.Boardgame = newGame;
+            }
         }
         if (!string.IsNullOrWhiteSpace(sourcedPlan.Question)
             && !MissingFactsQuestion.IsMatch(sourcedPlan.Question))
+        {
             plan = sourcedPlan;
+        }
         else if (GameSearchEvidence.Extract(searchHits).Complete
             && originalPlan.Actions is { Count: > 0 })
         {
@@ -41,18 +45,31 @@ public sealed partial class CommandProcessor
                 // De bronvraag kan een eerder geplande registratie overslaan; bewaar zulke acties.
                 foreach (var action in originalPlan.Actions)
                 {
-                    if (action.Kind is not ("record_session" or "add_expansion" or "add_player")) continue;
+                    if (action.Kind is not ("record_session" or "add_expansion" or "add_player"))
+                    {
+                        continue;
+                    }
+
                     var alreadyIncluded = sourcedPlan.Actions.Any(candidate => candidate.Kind == action.Kind
                         && string.Equals(candidate.Name ?? candidate.Boardgame, action.Name ?? action.Boardgame,
                             StringComparison.OrdinalIgnoreCase));
-                    if (!alreadyIncluded) sourcedPlan.Actions.Add(action);
+                    if (!alreadyIncluded)
+                    {
+                        sourcedPlan.Actions.Add(action);
+                    }
                 }
                 plan = sourcedPlan;
             }
             if (!string.IsNullOrWhiteSpace(plan.Question) && MissingFactsQuestion.IsMatch(plan.Question))
+            {
                 plan.Question = null;
+            }
         }
-        else plan = sourcedPlan;
+        else
+        {
+            plan = sourcedPlan;
+        }
+
         if (GameSearchEvidence.Extract(searchHits) is { Complete: true } facts
             && (plan.Actions is null || plan.Actions.Count == 0)
             && !string.IsNullOrWhiteSpace(plan.Question)

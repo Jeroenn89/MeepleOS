@@ -26,28 +26,40 @@ De tabel `Boardgames` bevat algemene spelgegevens, de catalogusstatus en bij nie
 ```text
 src/
   MeepleOS.Web/             Blazor-pagina's, webservices, routes en statische bestanden
-    Components/Pages/       Pagina's met waar passend een .razor.cs code-behind
-    Services/Accounts/      Account- en activiteitenlogica voor het web
+    Components/Pages/       Pagina's per onderwerp: Admin, Boardgames, Catalog, Collection,
+                            Expansions, Players, Sessions en Statistics
+    Services/Accounts/      Inloggen, MCP-token, accountbeheer en activiteitenlog
+    Services/Catalog/       Zoeken, tonen en beheren van de centrale spelcatalogus
     Services/Chat/          Gespreksstatus en verbinding met de AI-client
-    Services/Photos/        Foto-opslag, zoeken en achtergrondtaken
+    Services/Photos/        Foto-opslag, zoeken, achtergrondtaken en gescheiden foto-endpoints
     Services/Charts/        Gegevens voor grafieken
   MeepleOS.BusinessLayer/   Validatie, spelregels, statistieken en repository-interfaces
-    Services/              Potjescontracten, potjeswijzigingen en overige services
+    Services/              Bordspel-, uitbreiding-, speler-, potjes- en statistiekservices
+    Contracts/             Resultaattypes en account- en potjescontracten
+    Rules/                 Berekeningen, filters en regels voor potjes en statistieken
   MeepleOS.DataLayer/       EF Core-context, tabelmodellen, repositories en migraties
+    Data/Models/            Tabelmodellen per onderwerp: Accounts, Boardgames, Photos,
+                            Players en Sessions
     Repositories/          Lees- en schrijfcode voor potjes in aparte deelbestanden
   MeepleOS.ServerLayer/     MCP-host en tools per onderwerp in Tools/
     Infrastructure/        Accountcontext en activiteitenlog voor MCP
   MeepleOS.AiClient/        Consoleclient, planner, opdrachtverwerker en zoekcode
+    Commands/              Opdrachtverwerking met aparte bestanden voor validatie, onderzoek en uitvoering
     Sources/               Spelgegevens uit bronnen halen en bronnen beoordelen
 tests/                      Zelfstandige testprogramma's, JavaScript-tests en MCP-rooktest
+  AiClientTests/             AI-scenario's met testdubbels in een apart bestand
 tools/CloneTestDatabase/    Maakt een SQLite-kopie voor lokaal testen
 ```
 
 `MeepleOS.slnx` bevat de vijf applicatieprojecten, `AiClientTests`, `WebFlows` en `CloneTestDatabase`. Andere tests onder `tests/` staan niet in de solution en moeten afzonderlijk worden gestart. De EF-migraties zijn gegenereerde geschiedenis van het schema; bewerk die niet tijdens een code-refactor.
 
+De mappen binnen `BusinessLayer` en `DataLayer` helpen bij het vinden van een onderwerp. De bestaande C#-namespaces en publieke contracten zijn daarbij behouden. Blazor-pagina's staan per onderwerp bij elkaar; hun routes blijven in de pagina's zelf vastgelegd.
+
 ### Hoe de onderdelen samenwerken
 
-De website en de MCP-server gebruiken de services uit `BusinessLayer`. Die services gebruiken repository-interfaces; `DataLayer` levert de EF Core-implementaties. De website roept de services voor handmatige invoer direct aan. Voor de chat gebruikt zij AI-clientcode, die via een tijdelijk accounttoken een MCP-proces aanroept. De zelfstandige consoleclient gebruikt dezelfde MCP-server. Zowel de website als MCP lezen uit de SQLite-database die via `MEEPLEOS_DB_PATH` is gekozen. De website en de MCP-server voeren openstaande EF-migraties uit bij een normale start.
+De website en de MCP-server gebruiken de services uit `BusinessLayer`. Die services gebruiken repository-interfaces; `DataLayer` levert de EF Core-implementaties. De website roept de services voor handmatige invoer direct aan. De webroutes voor inloggen, MCP-tokens en accountbeheer staan in afzonderlijke `WebAccountEndpoints`-deelbestanden onder `Services/Accounts`. Voor de chat gebruikt de website AI-clientcode, die via een tijdelijk accounttoken een MCP-proces aanroept. De zelfstandige consoleclient gebruikt dezelfde MCP-server. Zowel de website als MCP lezen uit de SQLite-database die via `MEEPLEOS_DB_PATH` is gekozen. De website en de MCP-server voeren openstaande EF-migraties uit bij een normale start.
+
+De `.editorconfig` legt vast dat C#-voorwaarden en lussen accolades gebruiken. Daarmee blijft de stijl ook bij nieuwe code leesbaar en consistent.
 
 MCP-tools staan per onderwerp in `src/MeepleOS.ServerLayer/Tools`: bordspellen, uitbreidingen, spelers, potjes, accounts en statistieken. De server gebruikt **stdio**; standaarduitvoer is voor het protocol gereserveerd. De toolnamen en invoervelden zijn onderdeel van de bestaande koppeling met clients.
 

@@ -72,7 +72,10 @@ static DateOnly Today() => new(2026, 11, 16);
 static ActionPlan Add(string name) => new() { Kind = "add_boardgame", Name = name };
 static void Check(bool condition, string label)
 {
-    if (!condition) throw new Exception($"Test mislukt: {label}");
+    if (!condition)
+    {
+        throw new Exception($"Test mislukt: {label}");
+    }
 }
 
 sealed class FakeGemini(params Plan[] plans) : IPlanner
@@ -131,23 +134,34 @@ sealed class SearchHandler(string dutch, string international, int min, int max,
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         if (request.RequestUri?.AbsolutePath == "/extract")
+        {
             return new HttpResponseMessage(HttpStatusCode.OK)
-                { Content = new StringContent("{\"results\":[]}") };
+            { Content = new StringContent("{\"results\":[]}") };
+        }
+
         using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
         var query = body.RootElement.GetProperty("query").GetString()!;
         Queries.Add(query);
         object[] results;
         if (query.Contains($"\"{dutch}\" bordspel"))
+        {
             results = aliasBridge
                 ? [new { title = $"{dutch} | Uitgever", url = $"https://publisher.example/{Uri.EscapeDataString(dutch)}",
                     content = $"{dutch} heet internationaal {international}." }]
                 : [];
+        }
         else if (query.Contains($"\"{international}\" board game"))
+        {
             results = [new { title = international, url = international == "Catan"
                     ? "https://boardgamegeek.com/boardgame/13/catan"
                     : "https://boardgamegeek.com/boardgame/15818/pick-omino",
                 content = $"Players: {min}-{max}. Playing time: {minutes} minutes." }];
-        else results = [];
+        }
+        else
+        {
+            results = [];
+        }
+
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(JsonSerializer.Serialize(new { results }))

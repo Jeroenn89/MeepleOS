@@ -82,14 +82,22 @@ public partial class Wheel : IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!focusResultPopup) return;
+        if (!focusResultPopup)
+        {
+            return;
+        }
+
         focusResultPopup = false;
         await popupCloseButton.FocusAsync();
     }
 
     private void RebuildWheel()
     {
-        if (spinning) return;
+        if (spinning)
+        {
+            return;
+        }
+
         wheelGames = EligibleGames.OrderBy(_ => Random.Shared.Next()).ToList();
         selectedGame = null;
         showResultPopup = false;
@@ -100,7 +108,11 @@ public partial class Wheel : IDisposable
 
     private void ResetFilters()
     {
-        if (spinning) return;
+        if (spinning)
+        {
+            return;
+        }
+
         playerCount = 4;
         maxMinutes = 90;
         RebuildWheel();
@@ -108,7 +120,10 @@ public partial class Wheel : IDisposable
 
     private async Task Spin()
     {
-        if (spinning || wheelGames.Count == 0) return;
+        if (spinning || wheelGames.Count == 0)
+        {
+            return;
+        }
 
         spinning = true;
         selectedGame = null;
@@ -152,7 +167,10 @@ public partial class Wheel : IDisposable
 
     private void OnPopupKeyDown(KeyboardEventArgs args)
     {
-        if (args.Key == "Escape") CloseResultPopup();
+        if (args.Key == "Escape")
+        {
+            CloseResultPopup();
+        }
     }
 
     public void Dispose()

@@ -9,7 +9,11 @@ internal static class GamePageSelector
     {
         var candidates = results.Where(hit => IsMatchingBgg(hit, game))
             .OrderBy(hit => BggScore(hit, game)).ThenByDescending(IsCanonicalBgg).ToList();
-        if (candidates.FirstOrDefault() is not { } first) return [];
+        if (candidates.FirstOrDefault() is not { } first)
+        {
+            return [];
+        }
+
         var firstId = BggId(first);
         if (candidates.Any(hit => BggId(hit) != firstId
             && GameTitleMatcher.PageTitle(hit.Title).Equals(GameTitleMatcher.PageTitle(first.Title),
@@ -29,15 +33,22 @@ internal static class GamePageSelector
             .Where(title => !title.Equals(GameTitleMatcher.PageTitle(first.Title), StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (alternatives.Length > 0)
+        {
             throw new ClarificationNeededException($"Welk bordspel bedoel je: {GameTitleMatcher.PageTitle(first.Title)} of {string.Join(" of ", alternatives)}?",
                 candidates.Where(hit => BggId(hit) != null && BggScore(hit, game) == firstScore)
                     .GroupBy(hit => BggId(hit)).Select(group => group.First()).ToArray());
+        }
+
         return MergeHits(candidates.Where(hit => BggId(hit) == firstId));
     }
 
     internal static int? BggId(GameSearchHit hit)
     {
-        if (!IsBgg(hit) || !Uri.TryCreate(hit.Url, UriKind.Absolute, out var uri)) return null;
+        if (!IsBgg(hit) || !Uri.TryCreate(hit.Url, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
+
         var match = Regex.Match(uri.AbsolutePath, @"^/boardgame/(?<id>\d+)(?:/|$)", RegexOptions.IgnoreCase);
         return match.Success && int.TryParse(match.Groups["id"].Value, out var id) ? id : null;
     }
@@ -50,7 +61,10 @@ internal static class GamePageSelector
         var title = GameTitleMatcher.PageTitle(hit.Title);
         if (GameTitleMatcher.SearchScore(game, title).HasValue
             || Alias.Matches(hit.Content).Any(match => GameTitleMatcher.SearchScore(game, match.Groups["name"].Value).HasValue))
+        {
             return title;
+        }
+
         var slug = new Uri(hit.Url).AbsolutePath.Split('/').Skip(3).FirstOrDefault() ?? game;
         return Uri.UnescapeDataString(slug).Replace('-', ' ').Trim();
     }
@@ -63,11 +77,17 @@ internal static class GamePageSelector
     {
         var scores = new List<int>();
         if (GameTitleMatcher.SearchScore(game, GameTitleMatcher.PageTitle(hit.Title)) is { } titleScore)
+        {
             scores.Add(titleScore);
+        }
+
         if (Uri.TryCreate(hit.Url, UriKind.Absolute, out var uri)
             && GameTitleMatcher.SearchScore(game,
                 Uri.UnescapeDataString(uri.AbsolutePath.Split('/').Skip(3).FirstOrDefault() ?? "")) is { } slugScore)
+        {
             scores.Add(slugScore);
+        }
+
         scores.AddRange(Alias.Matches(hit.Content)
             .Select(match => GameTitleMatcher.SearchScore(game, match.Groups["name"].Value))
             .Where(score => score.HasValue).Select(score => score!.Value));
@@ -89,8 +109,16 @@ internal static class GamePageSelector
     internal static bool IsMatchingBgg(GameSearchHit hit, string game)
     {
         if (!IsBgg(hit) || !Uri.TryCreate(hit.Url, UriKind.Absolute, out var uri)
-            || BggId(hit) is null) return false;
-        if (Regex.IsMatch(hit.Title, @"\b(?:expansion|uitbreiding)\b", RegexOptions.IgnoreCase)) return false;
+            || BggId(hit) is null)
+        {
+            return false;
+        }
+
+        if (Regex.IsMatch(hit.Title, @"\b(?:expansion|uitbreiding)\b", RegexOptions.IgnoreCase))
+        {
+            return false;
+        }
+
         var title = GameTitleMatcher.PageTitle(hit.Title);
         var slug = Uri.UnescapeDataString(uri.AbsolutePath.Split('/').Skip(3).FirstOrDefault() ?? "");
         return GameTitleMatcher.SearchScore(game, title).HasValue
@@ -101,8 +129,16 @@ internal static class GamePageSelector
     internal static bool IsMatchingGeneral(GameSearchHit hit, string game)
     {
         if (!Uri.TryCreate(hit.Url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-            || uri.AbsolutePath.Trim('/').Length == 0) return false;
-        if (Regex.IsMatch(hit.Title + " " + uri.AbsolutePath, @"\b(?:expansion|uitbreiding)\b", RegexOptions.IgnoreCase)) return false;
+            || uri.AbsolutePath.Trim('/').Length == 0)
+        {
+            return false;
+        }
+
+        if (Regex.IsMatch(hit.Title + " " + uri.AbsolutePath, @"\b(?:expansion|uitbreiding)\b", RegexOptions.IgnoreCase))
+        {
+            return false;
+        }
+
         return GameTitleMatcher.SearchScore(game, GameTitleMatcher.PageTitle(hit.Title)).HasValue
             || GameTitleMatcher.SearchScore(game, Uri.UnescapeDataString(uri.AbsolutePath.TrimEnd('/').Split('/').Last())).HasValue
             || Alias.Matches(hit.Content).Any(match => GameTitleMatcher.SearchScore(game, match.Groups["name"].Value).HasValue);

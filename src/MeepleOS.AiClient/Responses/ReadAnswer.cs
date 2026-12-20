@@ -19,7 +19,10 @@ internal static class ReadAnswer
     {
         var game = FindGame(question, catalog);
         if (OwnQuestion.IsMatch(question) && catalog.SelfPlayerName is null && !CollectionQuestion.IsMatch(question))
+        {
             throw new ClarificationNeededException("Aan dit account is nog geen speler gekoppeld. Welke speler bedoel je met 'ik'?");
+        }
+
         if (CollectionQuestion.IsMatch(question) && CollectionCountQuestion.IsMatch(question))
         {
             var ownedCount = catalog.Boardgames.Count(item => item.IsOwned);
@@ -27,16 +30,25 @@ internal static class ReadAnswer
         }
         if (CollectionQuestion.IsMatch(question) && Regex.IsMatch(question,
             @"^\s*(?:staat|heb\s+ik|bezit\s+ik|is\s+.+\s+aanwezig)\b", RegexOptions.IgnoreCase))
+        {
             return game is not { IsOwned: true } ? "Nee, dit bordspel staat niet in je collectie." : $"Ja, {game.Name} staat in je collectie.";
+        }
 
         if (WinPercentageQuestion.IsMatch(question))
         {
             var player = FindPlayer(question, catalog);
             if (player is null && OwnQuestion.IsMatch(question))
+            {
                 player = catalog.Players.FirstOrDefault(item => item.Name.Equals(catalog.SelfPlayerName, StringComparison.OrdinalIgnoreCase));
+            }
+
             var stats = await tools.CallAsync("get_player_statistics", new { playerId = player?.Id, boardGameId = game?.Id }, ct);
             var rows = stats.EnumerateArray().Where(row => player is null || row.GetProperty("playerId").GetInt32() == player.Id).ToArray();
-            if (rows.Length == 0) return player is null ? "Er zijn geen spelerstatistieken gevonden." : $"Voor {player.Name} zijn geen spelerstatistieken gevonden.";
+            if (rows.Length == 0)
+            {
+                return player is null ? "Er zijn geen spelerstatistieken gevonden." : $"Voor {player.Name} zijn geen spelerstatistieken gevonden.";
+            }
+
             return string.Join(" ", rows.Select(row =>
             {
                 var plays = row.GetProperty("plays").GetInt32();
@@ -142,16 +154,33 @@ internal static class ReadAnswer
     private static Item? FindGame(string question, Catalog catalog)
     {
         var direct = BoardgameMention.Find(catalog, question);
-        if (direct.Game is not null) return direct.Game;
-        if (direct.Ambiguous.Count > 0) return null;
+        if (direct.Game is not null)
+        {
+            return direct.Game;
+        }
+
+        if (direct.Ambiguous.Count > 0)
+        {
+            return null;
+        }
+
         var words = Regex.Matches(question, @"[\p{L}\p{N}]+")
             .Select(match => match.Value).ToArray();
         var matches = new List<(Item Game, int Score, int Length)>();
         foreach (var game in catalog.Boardgames)
+        {
             for (var start = 0; start < words.Length; start++)
+            {
                 for (var length = 1; length <= Math.Min(6, words.Length - start); length++)
+                {
                     if (GameTitleMatcher.SearchScore(string.Join(" ", words[start..(start + length)]), game.Name) is { } score)
+                    {
                         matches.Add((game, score, length));
+                    }
+                }
+            }
+        }
+
         var best = matches.OrderBy(match => match.Score).ThenByDescending(match => match.Length).FirstOrDefault();
         return best.Game is not null && matches.Count(match => match.Score == best.Score && match.Length == best.Length && match.Game.Id != best.Game.Id) == 0
             ? best.Game : null;
@@ -169,7 +198,11 @@ internal static class ReadAnswer
     private static string Ranking(string title, (int Id, int Plays)[] ranking,
         Func<(int Id, int Plays), string> format, int limit)
     {
-        if (ranking.Length == 0) return $"{title}: geen potjes gevonden.";
+        if (ranking.Length == 0)
+        {
+            return $"{title}: geen potjes gevonden.";
+        }
+
         var cutoff = limit <= 0 || limit >= ranking.Length ? 0 : ranking[limit - 1].Plays;
         var shown = cutoff == 0 ? ranking : ranking.Where(row => row.Plays >= cutoff).ToArray();
         return $"{title}: {string.Join(", ", shown.Select(format))}.";

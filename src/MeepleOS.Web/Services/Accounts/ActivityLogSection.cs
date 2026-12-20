@@ -18,7 +18,11 @@ internal static class ActivityLogSection
         var requestedPage = int.TryParse(queryString["logPage"], out var number) && number > 0 ? number : 1;
         var allLogs = db.ActivityLogs.AsNoTracking();
         var logs = allLogs;
-        if (accountId.Length > 0) logs = logs.Where(x => x.AccountId == accountId);
+        if (accountId.Length > 0)
+        {
+            logs = logs.Where(x => x.AccountId == accountId);
+        }
+
         var filterStatus = status is "Success" or "Failed";
         var requests = logs.GroupBy(x => new
         {
@@ -27,20 +31,22 @@ internal static class ActivityLogSection
             StandaloneId = x.RequestId == null ? x.Id : 0
         });
         if (tool.Length > 0 || filterStatus)
+        {
             requests = requests.Where(group => group.Any(x =>
                 (tool.Length == 0 || x.ToolName == tool) && (!filterStatus || x.Status == status)));
+        }
 
         var count = await requests.CountAsync();
         var pages = Math.Max(1, (int)Math.Ceiling(count / (double)pageSize));
         var page = Math.Min(requestedPage, pages);
         var groups = await requests.Select(group => new
-            {
-                group.Key.AccountId,
-                group.Key.RequestId,
-                group.Key.StandaloneId,
-                StartedAt = group.Min(x => x.CreatedAt),
-                FirstId = group.Min(x => x.Id)
-            })
+        {
+            group.Key.AccountId,
+            group.Key.RequestId,
+            group.Key.StandaloneId,
+            StartedAt = group.Min(x => x.CreatedAt),
+            FirstId = group.Min(x => x.Id)
+        })
             .OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.FirstId)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
         var requestIds = groups.Where(x => x.RequestId.HasValue).Select(x => x.RequestId!.Value).ToArray();
@@ -69,9 +75,16 @@ internal static class ActivityLogSection
         html.Append("<form method=\"get\" action=\"/admin\" class=\"activity-filters\">");
         html.Append("<label>Account<select name=\"logAccount\">").Append(Option("", "Alle accounts", accountId));
         foreach (var account in accounts)
+        {
             html.Append(Option(account.AccountId, $"{account.AccountName} ({account.AccountId})", accountId));
+        }
+
         html.Append("</select></label><label>Tool of actie<select name=\"logTool\">").Append(Option("", "Alle tools en acties", tool));
-        foreach (var name in tools) html.Append(Option(name, name, tool));
+        foreach (var name in tools)
+        {
+            html.Append(Option(name, name, tool));
+        }
+
         html.Append("</select></label><label>Status<select name=\"logStatus\">");
         html.Append(Option("", "Alle statussen", status)).Append(Option("Success", "Success", status))
             .Append(Option("Failed", "Failed", status));
@@ -84,7 +97,11 @@ internal static class ActivityLogSection
             if (!group.RequestId.HasValue)
             {
                 html.Append("<article>");
-                foreach (var call in calls) AppendCall(call);
+                foreach (var call in calls)
+                {
+                    AppendCall(call);
+                }
+
                 html.Append("</article>");
                 continue;
             }
@@ -106,7 +123,10 @@ internal static class ActivityLogSection
             html.Append("</ol></details></article>");
         }
         if (pages > 1)
+        {
             html.Append($"<nav class=\"account-pagination\" aria-label=\"Activiteitenpagina's\">{(page > 1 ? $"<a href=\"{H(Url(page - 1))}\">Vorige</a>" : "<span></span>")}<span>Pagina {page} van {pages}</span>{(page < pages ? $"<a href=\"{H(Url(page + 1))}\">Volgende</a>" : "<span></span>")}</nav>");
+        }
+
         html.Append("</section>");
         return html.ToString();
 
@@ -145,17 +165,32 @@ internal static class ActivityLogSection
                 for (var i = 0; i < items.Length; i++)
                 {
                     output.Append('\n').Append(' ', (depth + 1) * 2);
-                    if (isObject) output.Append(H(JsonSerializer.Serialize(items[i].Name))).Append(": ");
+                    if (isObject)
+                    {
+                        output.Append(H(JsonSerializer.Serialize(items[i].Name))).Append(": ");
+                    }
+
                     AppendJson(output, items[i].Value, depth + 1, items[i].Name ?? propertyName);
-                    if (i < items.Length - 1) output.Append(',');
+                    if (i < items.Length - 1)
+                    {
+                        output.Append(',');
+                    }
                 }
-                if (items.Length > 0) output.Append('\n').Append(' ', depth * 2);
+                if (items.Length > 0)
+                {
+                    output.Append('\n').Append(' ', depth * 2);
+                }
+
                 output.Append(isObject ? '}' : ']');
                 return;
             }
 
             output.Append(H(value.GetRawText()));
-            if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var id)) return;
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var id))
+            {
+                return;
+            }
+
             var names = propertyName switch
             {
                 "playerId" or "winnerPlayerIds" => playerNames,
@@ -164,7 +199,9 @@ internal static class ActivityLogSection
                 _ => null
             };
             if (names != null && names.TryGetValue(id, out var name))
+            {
                 output.Append(" <span class=\"activity-id-name\">(").Append(H(name)).Append(")</span>");
+            }
         }
     }
 }

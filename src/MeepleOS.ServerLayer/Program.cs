@@ -25,7 +25,10 @@ var readOnly = Environment.GetEnvironmentVariable("MEEPLEOS_READ_ONLY") == "1";
 databasePath = Path.GetFullPath(databasePath);
 var authToken = Environment.GetEnvironmentVariable("MEEPLEOS_AUTH_TOKEN");
 if (string.IsNullOrWhiteSpace(authToken))
+{
     throw new InvalidOperationException("MCP vereist een ingelogde accounttoken.");
+}
+
 var keysPath = databasePath + ".auth-keys";
 var tokenProtector = DataProtectionProvider.Create(new DirectoryInfo(keysPath), builder => builder.SetApplicationName("MeepleOS"))
     .CreateProtector("MeepleOS.McpAccount.v1").ToTimeLimitedDataProtector();
@@ -33,7 +36,11 @@ var payload = McpAuthPayload.Parse(tokenProtector.Unprotect(authToken));
 var accountId = payload.AccountId;
 builder.Services.AddSingleton<IAccountContext>(services => new McpAccountContext(authToken, tokenProtector,
     services.GetRequiredService<IDbContextFactory<MeepleDbContext>>()));
-if (!readOnly) Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+if (!readOnly)
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+}
+
 var connection = new SqliteConnectionStringBuilder { DataSource = databasePath, Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate };
 builder.Services.AddDbContextFactory<MeepleDbContext>(options => options.UseSqlite(connection.ToString()));
 
@@ -72,12 +79,16 @@ activityServices = host.Services;
 await using (var identityDb = await host.Services.GetRequiredService<IDbContextFactory<MeepleDbContext>>().CreateDbContextAsync())
 {
     if (!await identityDb.Users.AnyAsync(x => x.Id == accountId && x.SecurityStamp == payload.SecurityStamp))
+    {
         throw new UnauthorizedAccessException("Het MCP-account bestaat niet meer.");
+    }
 }
 if (!readOnly)
 {
     await using var db = await host.Services.GetRequiredService<IDbContextFactory<MeepleDbContext>>().CreateDbContextAsync();
     if ((await db.Database.GetPendingMigrationsAsync()).Any())
+    {
         await db.Database.MigrateAsync();
+    }
 }
 await host.RunAsync();

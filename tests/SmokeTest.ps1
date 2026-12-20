@@ -1,11 +1,13 @@
-param([string]$Configuration = 'Debug', [string]$ServerDll)
+param([string]$Configuration = 'Debug', [string]$ServerDll, [switch]$NoBuildSmokeAuth)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $dll = if ($ServerDll) { [IO.Path]::GetFullPath($ServerDll) } else {
     Join-Path $root "src/MeepleOS.ServerLayer/bin/$Configuration/net10.0/MeepleOS.ServerLayer.dll"
 }
 $database = Join-Path ([IO.Path]::GetTempPath()) ("meepleos-smoke-{0}.db" -f [guid]::NewGuid())
-$token = dotnet run -c $Configuration --project (Join-Path $root 'tests/SmokeAuth/SmokeAuth.csproj') -- $database
+$smokeAuthArguments = @('run', '-c', $Configuration, '--project', (Join-Path $root 'tests/SmokeAuth/SmokeAuth.csproj'))
+if ($NoBuildSmokeAuth) { $smokeAuthArguments += '--no-build' }
+$token = dotnet @smokeAuthArguments -- $database
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($token)) { throw 'Tijdelijk MCP-account kon niet worden aangemaakt.' }
 
 $start = [Diagnostics.ProcessStartInfo]::new('dotnet')
@@ -20,6 +22,7 @@ $start.Environment['MEEPLEOS_AUTH_TOKEN'] = $token.Trim()
 $process = [Diagnostics.Process]::Start($start)
 
 function Invoke-Mcp($id, $method, $parameters) {
+    $script:lastToolName = if ($method -eq 'tools/call') { $parameters.name } else { $method }
     $request = @{ jsonrpc = '2.0'; id = $id; method = $method; params = $parameters } | ConvertTo-Json -Depth 10 -Compress
     $process.StandardInput.WriteLine($request)
     $line = $process.StandardOutput.ReadLine()
@@ -38,7 +41,11 @@ function Get-ToolData($result) {
         }
         return $result.structuredContent
     }
-    $data = ($result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text | ConvertFrom-Json
+    $textContent = ($result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text
+    if ([string]::IsNullOrWhiteSpace($textContent)) {
+        throw "Geen JSON-inhoud van MCP-tool $script:lastToolName. Antwoord: $($result | ConvertTo-Json -Depth 10 -Compress)"
+    }
+    $data = $textContent | ConvertFrom-Json
     if ($data -is [array]) { return $data }
     if ($null -ne $data.value) { return $data.value }
     return $data
@@ -80,16 +87,19 @@ try {
 
     $game = Invoke-Mcp 3 'tools/call' @{ name = 'add_boardgame'; arguments = @{ name = ' Azul '; minPlayers = 2; maxPlayers = 4; estimatedMinutes = 45 } }
     if ($game.isError) { throw 'add_boardgame mislukt' }
-    $catalogGame = Get-ToolData (Invoke-Mcp 87 'tools/call' @{ name = 'find_boardgame_in_catalog'; arguments = @{ name = 'azul' } })
-    if ($catalogGame.name -ne 'Azul' -or $catalogGame.minPlayers -ne 2 -or $catalogGame.estimatedMinutes -ne 45) {
-        throw 'Gedeelde catalogus gaf bestaande spelgegevens niet terug'
+    $addedGame = Get-ToolData $game
+    $privateGame = Invoke-Mcp 87 'tools/call' @{ name = 'find_boardgame_in_catalog'; arguments = @{ name = 'azul' } }
+    if ($privateGame.isError -or $privateGame.structuredContent -or $privateGame.content) {
+        throw 'Zelf toegevoegd spel werd zonder publicatie zichtbaar in de catalogus'
     }
     $missingCatalog = Invoke-Mcp 89 'tools/call' @{ name = 'find_boardgame_in_catalog'; arguments = @{ name = 'Bestaat niet' } }
     if ($missingCatalog.isError -or $missingCatalog.structuredContent -or $missingCatalog.content) {
         throw 'Een onbekende titel kreeg ten onrechte een catalogusresultaat'
     }
-    $claimed = Get-ToolData (Invoke-Mcp 88 'tools/call' @{ name = 'add_existing_boardgame_to_collection'; arguments = @{ name = 'azul' } })
-    if ($claimed.id -ne $catalogGame.id) { throw 'Bestaande catalogustitel werd niet hergebruikt' }
+    $unpublishedClaim = Invoke-Mcp 88 'tools/call' @{ name = 'add_existing_boardgame_to_collection'; arguments = @{ name = 'azul' } }
+    if (-not $unpublishedClaim.isError) { throw 'Ongepubliceerd spel kon via de catalogus worden toegevoegd' }
+    $claimed = Get-ToolData (Invoke-Mcp 88 'tools/call' @{ name = 'add_boardgame_to_collection'; arguments = @{ id = $addedGame.id } })
+    if ($claimed.id -ne $addedGame.id) { throw 'Eigen spel werd niet in de collectie gevonden' }
     $unlimited = Get-ToolData (Invoke-Mcp 83 'tools/call' @{ name = 'add_boardgame'; arguments = @{
         name = 'Open spel'; minPlayers = 1; maxPlayers = $null; estimatedMinutes = 30
     } })
@@ -300,10 +310,14 @@ try {
     $oldMonth = Get-ToolData (Invoke-Mcp 46 'tools/call' @{ name = 'get_play_statistics'; arguments = @{ year = 2026; month = 11 } })
     if ($oldMonth.totalPlays -ne 1) { throw 'Datumwijziging ontbreekt in periodecijfers' }
 
-    foreach ($blocked in @(@{ name = 'delete_boardgame'; id = $azul.id }, @{ name = 'delete_player'; id = $lee.id })) {
-        $result = Invoke-Mcp 47 'tools/call' @{ name = $blocked.name; arguments = @{ id = $blocked.id } }
-        if (-not $result.isError) { throw "Verwijdering met gekoppelde geschiedenis toegestaan: $($blocked.name)" }
+    $removedFromCollection = Invoke-Mcp 47 'tools/call' @{ name = 'delete_boardgame'; arguments = @{ id = $azul.id } }
+    if ($removedFromCollection.isError) { throw 'Bordspel met potjes kon niet uit de collectie worden gehaald' }
+    $historyAfterRemoval = @(Get-ToolData (Invoke-Mcp 47 'tools/call' @{ name = 'get_game_sessions'; arguments = @{} }))
+    if (@($historyAfterRemoval | Where-Object { $_.id -eq $scored.id }).Count -ne 1) {
+        throw 'Potje verdween na verwijderen uit de collectie'
     }
+    $blockedPlayer = Invoke-Mcp 47 'tools/call' @{ name = 'delete_player'; arguments = @{ id = $lee.id } }
+    if (-not $blockedPlayer.isError) { throw 'Speler met potjes kon worden verwijderd' }
     $badParticipants = Invoke-Mcp 48 'tools/call' @{ name = 'update_game_session'; arguments = @{
         id = $scored.id; changes = @{ players = @(@{ playerId = $sam.id }, @{ playerId = $sam.id }); winnerPlayerIds = @($sam.id) }
     } }
@@ -322,7 +336,6 @@ try {
     if ($remaining.Count -ne 1 -or $remaining[0].id -ne $unscored.id) { throw 'Potje verwijderen heeft andere potjes geraakt' }
     $afterDelete = Get-ToolData (Invoke-Mcp 52 'tools/call' @{ name = 'get_play_statistics'; arguments = @{} })
     if ($afterDelete.totalPlays -ne 1) { throw 'Verwijderd potje telt nog mee in statistieken' }
-    $null = Get-ToolData (Invoke-Mcp 53 'tools/call' @{ name = 'delete_boardgame'; arguments = @{ id = $azul.id } })
     $null = Get-ToolData (Invoke-Mcp 54 'tools/call' @{ name = 'delete_player'; arguments = @{ id = $lee.id } })
     $missing = Invoke-Mcp 55 'tools/call' @{ name = 'delete_game_session'; arguments = @{ id = 999999 } }
     if (-not $missing.isError) { throw 'Niet-bestaand potje verwijderen gaf geen fout' }

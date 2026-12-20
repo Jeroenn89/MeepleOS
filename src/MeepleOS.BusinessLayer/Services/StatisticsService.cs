@@ -12,7 +12,10 @@ public sealed class StatisticsService(IGameSessionRepository sessions, IPlayerRe
         ValidateId(playerId, nameof(playerId));
         ValidateId(boardGameId, nameof(boardGameId));
         if (groupBy is not ("week" or "month" or "year"))
+        {
             throw new ArgumentException("Groepeer per 'week', 'month' of 'year'.", nameof(groupBy));
+        }
+
         period ??= new(null, null);
         var history = await sessions.GetAllAsync(boardGameId, playerId, period.From, period.To);
         var allPlayers = await players.GetAllAsync();
@@ -25,12 +28,16 @@ public sealed class StatisticsService(IGameSessionRepository sessions, IPlayerRe
     {
         ValidateId(playerId, nameof(playerId));
         if (groupBy is not ("week" or "month" or "year"))
+        {
             throw new ArgumentException("Groepeer per 'week', 'month' of 'year'.", nameof(groupBy));
+        }
+
         var appearancesByPlayer = history.SelectMany(session => session.Players)
             .GroupBy(player => player.PlayerId)
             .ToDictionary(group => group.Key, group => new
             {
-                Plays = group.Count(), Wins = group.Count(player => player.IsWinner)
+                Plays = group.Count(),
+                Wins = group.Count(player => player.IsWinner)
             });
         var playerRows = allPlayers.Where(p => !playerId.HasValue || p.Id == playerId)
             .Select(p =>
@@ -117,7 +124,9 @@ public sealed class StatisticsService(IGameSessionRepository sessions, IPlayerRe
         int? boardGameId = null, StatisticsPeriod? period = null)
     {
         if (sortBy is not ("wins" or "winPercentage"))
+        {
             throw new ArgumentException("Sorteer op 'wins' of 'winPercentage'.", nameof(sortBy));
+        }
 
         var statistics = await GetPlayerStatisticsAsync(boardGameId: boardGameId, period: period);
         var sorted = sortBy == "wins"
@@ -137,7 +146,9 @@ public sealed class StatisticsService(IGameSessionRepository sessions, IPlayerRe
         StatisticsPeriod? period = null)
     {
         if (groupBy is not ("week" or "month" or "year"))
+        {
             throw new ArgumentException("Groepeer per 'week', 'month' of 'year'.", nameof(groupBy));
+        }
 
         period ??= new(null, null);
         var history = await sessions.GetAllAsync(null, null, period.From, period.To);
@@ -162,7 +173,9 @@ public sealed class StatisticsService(IGameSessionRepository sessions, IPlayerRe
     private static void ValidateId(int? id, string name)
     {
         if (id is < 1)
+        {
             throw new ArgumentException("Geef een geldig ID op.", name);
+        }
     }
 
     private static string PeriodKey(DateOnly date, string groupBy) => groupBy switch

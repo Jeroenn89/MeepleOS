@@ -8,13 +8,21 @@ internal static class CoverDisplayImage
 {
     internal static byte[]? CropTransparentMargins(byte[] original, string contentType)
     {
-        if (contentType != "image/png") return null;
+        if (contentType != "image/png")
+        {
+            return null;
+        }
+
         try
         {
             using var input = new MemoryStream(original, writable: false);
             var info = ImageInfo.FromStream(input);
             if (info is not { } dimensions || dimensions.Width < 2 || dimensions.Height < 2
-                || (long)dimensions.Width * dimensions.Height > 8_000_000) return null;
+                || (long)dimensions.Width * dimensions.Height > 8_000_000)
+            {
+                return null;
+            }
+
             input.Position = 0;
             var image = ImageResult.FromStream(input, ColorComponents.RedGreenBlueAlpha);
             var pixels = image.Data;
@@ -27,26 +35,44 @@ internal static class CoverDisplayImage
                 Alpha(insetX, insetY), Alpha(width - 1 - insetX, insetY),
                 Alpha(insetX, height - 1 - insetY), Alpha(width - 1 - insetX, height - 1 - insetY)
             };
-            if (corners.Count(alpha => alpha <= 16) < 3) return null;
+            if (corners.Count(alpha => alpha <= 16) < 3)
+            {
+                return null;
+            }
 
             var left = width;
             var top = height;
             var right = -1;
             var bottom = -1;
             for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
             {
-                if (Alpha(x, y) <= 8) continue;
-                left = Math.Min(left, x);
-                top = Math.Min(top, y);
-                right = Math.Max(right, x);
-                bottom = Math.Max(bottom, y);
+                for (var x = 0; x < width; x++)
+                {
+                    if (Alpha(x, y) <= 8)
+                    {
+                        continue;
+                    }
+
+                    left = Math.Min(left, x);
+                    top = Math.Min(top, y);
+                    right = Math.Max(right, x);
+                    bottom = Math.Max(bottom, y);
+                }
             }
-            if (right < left || bottom < top) return null;
+
+            if (right < left || bottom < top)
+            {
+                return null;
+            }
+
             var cropWidth = right - left + 1;
             var cropHeight = bottom - top + 1;
             if ((long)cropWidth * cropHeight < (long)width * height * .01
-                || (cropWidth >= width * .9 && cropHeight >= height * .9)) return null;
+                || (cropWidth >= width * .9 && cropHeight >= height * .9))
+            {
+                return null;
+            }
+
             var margin = Math.Max(2, (int)Math.Round(Math.Min(width, height) * .04));
             left = Math.Max(0, left - margin);
             top = Math.Max(0, top - margin);
@@ -56,13 +82,19 @@ internal static class CoverDisplayImage
             var outputHeight = bottom - top + 1;
             var outputPixels = new byte[outputWidth * outputHeight * 4];
             for (var y = 0; y < outputHeight; y++)
+            {
                 Buffer.BlockCopy(pixels, ((top + y) * width + left) * 4,
                     outputPixels, y * outputWidth * 4, outputWidth * 4);
+            }
+
             return EncodePng(outputPixels, outputWidth, outputHeight);
 
             byte Alpha(int x, int y) => pixels[(y * width + x) * 4 + 3];
         }
-        catch (Exception) { return null; }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     internal static byte[] EncodePng(byte[] pixels, int width, int height)
@@ -97,8 +129,16 @@ internal static class CoverDisplayImage
         output.Write(type);
         output.Write(data);
         uint crc = 0xffffffff;
-        foreach (var value in type) crc = UpdateCrc(crc, value);
-        foreach (var value in data) crc = UpdateCrc(crc, value);
+        foreach (var value in type)
+        {
+            crc = UpdateCrc(crc, value);
+        }
+
+        foreach (var value in data)
+        {
+            crc = UpdateCrc(crc, value);
+        }
+
         BinaryPrimitives.WriteUInt32BigEndian(number, ~crc);
         output.Write(number);
     }
@@ -107,7 +147,10 @@ internal static class CoverDisplayImage
     {
         crc ^= value;
         for (var bit = 0; bit < 8; bit++)
+        {
             crc = (crc >> 1) ^ ((crc & 1) == 1 ? 0xedb88320u : 0u);
+        }
+
         return crc;
     }
 }

@@ -2,6 +2,24 @@ namespace MeepleOS.Web.Services;
 
 internal static class AccountsPage
 {
+    public static string RenderAccountRow(string id, string? name, string playerName, string role,
+        bool canLinkPlayer, string options, string token)
+    {
+        return $$"""
+            <article><details><summary><span class="account-avatar" aria-hidden="true"><svg><use href="#icon-person"/></svg></span><span class="account-identity"><span class="account-summary-name">{{name}}</span><span class="account-summary-meta">{{role}} · Speler: {{playerName}}</span></span><span class="account-role-badge {{(role == "Beheerder" ? "is-admin" : "")}}"><svg aria-hidden="true"><use href="{{(role == "Beheerder" ? "#icon-crown" : "#icon-person")}}"/></svg>{{role}}</span><span class="account-more" aria-hidden="true"><svg><use href="#icon-more"/></svg></span></summary><div class="account-actions">
+            <form method="post" action="/accounts/{{id}}/rename"><input type="hidden" name="__RequestVerificationToken" value="{{token}}">
+            <label>Gebruikersnaam wijzigen<input name="username" value="{{name}}" required></label><button type="submit">Naam opslaan</button></form>
+            <form method="post" action="/accounts/{{id}}/reset-password"><input type="hidden" name="__RequestVerificationToken" value="{{token}}">
+            <label>Nieuw tijdelijk wachtwoord<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><button type="submit">Wachtwoord opnieuw instellen</button></form>
+            {{(canLinkPlayer ? $$"""
+                <form method="post" action="/accounts/{{id}}/link-player"><input type="hidden" name="__RequestVerificationToken" value="{{token}}">
+                <label>Speler koppelen<select name="playerId" required><option value="">Kies een speler</option>{{options}}</select></label>
+                <button type="submit">Speler koppelen</button></form>
+                """ : "")}}
+            </div></details></article>
+            """;
+    }
+
     public static IResult Render(string token, string playerOptions, string search, string role,
         int accountCount, int firstResult, int lastResult, string accountRows, string pagination,
         string activityLog, int activityCount, int failureCount, string latestActivity,

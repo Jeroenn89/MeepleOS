@@ -71,12 +71,15 @@ try
     }
     var coverPixels = new byte[100 * 100 * 4];
     for (var y = 35; y < 65; y++)
-    for (var x = 35; x < 65; x++)
     {
-        var offset = (y * 100 + x) * 4;
-        coverPixels[offset] = 255;
-        coverPixels[offset + 3] = 255;
+        for (var x = 35; x < 65; x++)
+        {
+            var offset = (y * 100 + x) * 4;
+            coverPixels[offset] = 255;
+            coverPixels[offset + 3] = 255;
+        }
     }
+
     var transparentDisplaySource = CoverDisplayImage.EncodePng(coverPixels, 100, 100);
     var croppedCover = CoverDisplayImage.CropTransparentMargins(transparentDisplaySource, "image/png");
     Check(croppedCover is not null, "transparante omslagranden worden op de server uitgesneden");
@@ -90,7 +93,11 @@ try
             && croppedPixels.Data[((19 * 38 + 19) * 4) + 3] == 255,
             "uitgesneden PNG bevat de oorspronkelijke doos");
     }
-    for (var index = 3; index < coverPixels.Length; index += 4) coverPixels[index] = 255;
+    for (var index = 3; index < coverPixels.Length; index += 4)
+    {
+        coverPixels[index] = 255;
+    }
+
     Check(CoverDisplayImage.CropTransparentMargins(CoverDisplayImage.EncodePng(coverPixels, 100, 100), "image/png") is null,
         "gewone omslagen blijven intact");
     Check(BoardgameCoverCandidateFilter.MatchesBoxDescription("Codenames",
@@ -191,7 +198,8 @@ try
     {
         db.ExpansionPhotoSearches.Add(new ExpansionPhotoSearch
         {
-            AccountId = "test-account", ExpansionId = expansion.Id
+            AccountId = "test-account",
+            ExpansionId = expansion.Id
         });
         await db.SaveChangesAsync();
         Check(await db.ExpansionPhotoSearches.AnyAsync(x => x.ExpansionId == expansion.Id),
@@ -281,7 +289,10 @@ try
         (await db.Players.SingleAsync(p => p.Id == pallas.Id)).AccountId = "roan-account";
         db.AccountPlayers.Add(new AccountPlayer { AccountId = "roan-account", PlayerId = pallas.Id });
         foreach (var oldSessionId in await db.SessionPlayers.Where(p => p.PlayerId == pallas.Id).Select(p => p.GameSessionId).ToListAsync())
+        {
             db.AccountGameSessions.Add(new AccountGameSession { AccountId = "roan-account", GameSessionId = oldSessionId });
+        }
+
         await db.SaveChangesAsync();
     }
     var roanContext = new TestAccountContext("roan-account");
@@ -292,7 +303,10 @@ try
     await myPhotos.SetAsync(pallas.Id, firstPhoto);
     string firstPlayerPhotoVersion;
     await using (var db = await factory.CreateDbContextAsync())
+    {
         firstPlayerPhotoVersion = (await db.AccountPlayers.SingleAsync(x => x.AccountId == "test-account" && x.PlayerId == pallas.Id)).PhotoVersion!;
+    }
+
     Check(!string.IsNullOrEmpty(firstPlayerPhotoVersion), "spelersfoto krijgt een cacheversie");
     Check(await roanPhotos.GetAsync(pallas.Id) is null, "foto in eigen account blijft afgeschermd");
     Check((await myPhotos.GetAvailablePlayerIdsAsync()).SetEquals([pallas.Id])
@@ -301,8 +315,11 @@ try
     await roanPhotos.SetAsync(pallas.Id, secondPhoto);
     await myPhotos.SetAsync(pallas.Id, secondPhoto);
     await using (var db = await factory.CreateDbContextAsync())
+    {
         Check((await db.AccountPlayers.SingleAsync(x => x.AccountId == "test-account" && x.PlayerId == pallas.Id)).PhotoVersion != firstPlayerPhotoVersion,
             "gewijzigde spelersfoto krijgt een nieuwe cacheversie");
+    }
+
     await myPhotos.SetAsync(pallas.Id, firstPhoto);
     Check((await myPhotos.GetAsync(pallas.Id)) == $"data:image/png;base64,{Convert.ToBase64String(firstPhoto)}"
         && (await roanPhotos.GetAsync(pallas.Id)) == $"data:image/png;base64,{Convert.ToBase64String(secondPhoto)}",
@@ -330,7 +347,10 @@ try
     await myGamePhotos.SetAsync(game.Id, myCover);
     string firstPhotoVersion;
     await using (var db = await factory.CreateDbContextAsync())
+    {
         firstPhotoVersion = (await db.AccountBoardgames.SingleAsync(x => x.AccountId == "test-account" && x.BoardGameId == game.Id)).PhotoVersion!;
+    }
+
     Check(!string.IsNullOrWhiteSpace(firstPhotoVersion), "bordspelfoto krijgt een cacheversie");
     Check(await roanGamePhotos.GetAsync(game.Id) is null, "bordspelfoto is per account afgeschermd");
     Check((await myGamePhotos.GetAvailableGameIdsAsync()).SetEquals([game.Id])
@@ -338,8 +358,11 @@ try
         "collectie leest foto-ID's zonder fotodata en per account");
     await roanGamePhotos.SetAsync(game.Id, roanCover);
     await using (var db = await factory.CreateDbContextAsync())
+    {
         Check((await db.AccountBoardgames.SingleAsync(x => x.AccountId == "roan-account" && x.BoardGameId == game.Id)).PhotoVersion != firstPhotoVersion,
             "fotoversies zijn per account verschillend");
+    }
+
     Check((await roanGamePhotos.GetAsync(game.Id)) == $"data:image/jpeg;base64,{Convert.ToBase64String(roanCover)}"
         && (await myGamePhotos.GetAsync(game.Id)) == $"data:image/jpeg;base64,{Convert.ToBase64String(myCover)}"
         && (await roanGames.GetCollectionAsync()).Count == 0,
@@ -357,8 +380,11 @@ try
         "achtergrondbewerking verandert alleen de foto van het eigen account");
     await myGamePhotos.RemoveAsync(game.Id);
     await using (var db = await factory.CreateDbContextAsync())
+    {
         Check((await db.AccountBoardgames.SingleAsync(x => x.AccountId == "test-account" && x.BoardGameId == game.Id)).PhotoVersion is null,
             "foto verwijderen wist de cacheversie");
+    }
+
     Check(await myGamePhotos.GetAsync(game.Id) is null && await roanGamePhotos.GetAsync(game.Id) is not null,
         "foto verwijderen behoudt foto in ander account");
     await using (var db = await factory.CreateDbContextAsync())
@@ -398,8 +424,11 @@ try
         search.Status = "suggested";
         var candidate = new BoardgamePhotoCandidate
         {
-            AccountId = "test-account", BoardGameId = game.Id,
-            SourceUrl = "https://example.com/game", Image = myCover, ContentType = "image/jpeg"
+            AccountId = "test-account",
+            BoardGameId = game.Id,
+            SourceUrl = "https://example.com/game",
+            Image = myCover,
+            ContentType = "image/jpeg"
         };
         db.BoardgamePhotoCandidates.Add(candidate);
         await db.SaveChangesAsync();
@@ -429,8 +458,11 @@ try
         (await db.ExpansionPhotoSearches.SingleAsync(x => x.ExpansionId == expansion.Id)).Status = "suggested";
         var candidate = new ExpansionPhotoCandidate
         {
-            AccountId = "test-account", ExpansionId = expansion.Id,
-            SourceUrl = "https://example.com/expansion", Image = myCover, ContentType = "image/jpeg"
+            AccountId = "test-account",
+            ExpansionId = expansion.Id,
+            SourceUrl = "https://example.com/expansion",
+            Image = myCover,
+            ContentType = "image/jpeg"
         };
         db.ExpansionPhotoCandidates.Add(candidate);
         await db.SaveChangesAsync();
@@ -453,10 +485,13 @@ try
         "persoonlijke uitbreidingsfoto overschrijft de standaardfoto niet");
     await expansionPhotos.SetOwnWithoutBackgroundAsync(expansion.Id, transparentDisplaySource);
     await using (var db = await factory.CreateDbContextAsync())
+    {
         Check((await db.AccountExpansionPhotos.SingleAsync(x => x.AccountId == "test-account"
                 && x.ExpansionId == expansion.Id)).Photo.SequenceEqual(croppedCover!)
             && (await db.GameExpansions.SingleAsync(x => x.Id == expansion.Id)).Photo!.SequenceEqual(myCover),
             "gum bewerkt alleen de eigen uitbreidingsfoto en bewaart de standaardfoto");
+    }
+
     await expansionPhotos.RemoveOwnAsync(expansion.Id);
     Check(await expansionPhotos.GetStateAsync(expansion.Id) == new ExpansionPhotoState(false, true),
         "na verwijderen van de eigen foto blijft de standaardfoto beschikbaar");
@@ -492,7 +527,10 @@ try
         && (await unrelatedGames.GetCollectionAsync()).Single().Id == game.Id,
         "bestaand spel wordt bij eigen invoer gekoppeld zonder dubbel record");
     await using (var db = await factory.CreateDbContextAsync())
+    {
         Check(await db.Boardgames.CountAsync() == 1, "catalogusspel blijft één record na tweede collectie");
+    }
+
     await using (var db = await factory.CreateDbContextAsync())
     {
         db.AccountBoardgames.Remove(await db.AccountBoardgames.SingleAsync(x => x.AccountId == "unrelated-account"));
@@ -508,7 +546,10 @@ try
     Check(reused.Id == game.Id && (await roanGames.GetCollectionAsync()).Single().Id == game.Id,
         "bestaand catalogusspel kan aan tweede collectie worden toegevoegd");
     await using (var db = await factory.CreateDbContextAsync())
+    {
         Check(await db.Boardgames.CountAsync() == 1, "catalogusspel is niet gedupliceerd");
+    }
+
     Check((await roanPlayers.GetAllAsync()).Any(p => p.Id == jeroen.Id), "medespeler beschikbaar bij gedeeld potje");
     Check((await new StatisticsService(new GameSessionRepository(factory, roanContext), new PlayerRepository(factory, roanContext),
         new BoardgameRepository(factory, roanContext)).GetPlayStatisticsAsync()).TotalPlays == oldRoanCount + 1,
@@ -567,9 +608,12 @@ try
         && (await roanSessions.GetAllAsync()).Single(s => s.Id == roanOwned.Id).Players.Single(p => p.PlayerId == jeroen.Id).Score == 77,
         "Jeroen wijzigt hetzelfde potje en beide accounts zien de wijziging");
     await using (var db = await factory.CreateDbContextAsync())
+    {
         Check(await db.GameSessions.CountAsync(s => s.Id == roanOwned.Id) == 1
             && await db.AccountGameSessions.CountAsync(a => a.GameSessionId == roanOwned.Id) == 2,
             "gedeeld potje blijft een record met alleen bevoegde accountkoppelingen");
+    }
+
     Check((await unrelatedSessions.GetAllAsync()).All(s => s.Id != roanOwned.Id), "derde account blijft afgeschermd na wijziging");
     await roanSessions.DeleteAsync(roanOwned.Id);
     await sessions.DeleteAsync(shared.Id);
@@ -663,16 +707,35 @@ finally
 {
     Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
     foreach (var file in new[] { path, migrationPath })
-    foreach (var suffix in new[] { "", "-wal", "-shm" })
-        if (File.Exists(file + suffix)) File.Delete(file + suffix);
+    {
+        foreach (var suffix in new[] { "", "-wal", "-shm" })
+        {
+            if (File.Exists(file + suffix))
+            {
+                File.Delete(file + suffix);
+            }
+        }
+    }
 }
-static void Check(bool condition, string label) { if (!condition) throw new Exception($"Mislukt: {label}"); }
+static void Check(bool condition, string label)
+{
+    if (!condition)
+    {
+        throw new Exception($"Mislukt: {label}");
+    }
+}
 sealed class TestFactory(DbContextOptions<MeepleDbContext> options) : IDbContextFactory<MeepleDbContext>
-{ public MeepleDbContext CreateDbContext() => new(options); }
+{
+    public MeepleDbContext CreateDbContext() => new(options);
+}
 sealed class TestAccountContext(string id) : IAccountContext
-{ public Task<string> GetAccountIdAsync() => Task.FromResult(id); }
+{
+    public Task<string> GetAccountIdAsync() => Task.FromResult(id);
+}
 sealed class TestHttpClientFactory(HttpClient client) : IHttpClientFactory
-{ public HttpClient CreateClient(string name) => client; }
+{
+    public HttpClient CreateClient(string name) => client;
+}
 sealed class TestPhotoSearchHandler(string response) : HttpMessageHandler
 {
     public string? LastRequestBody { get; private set; }

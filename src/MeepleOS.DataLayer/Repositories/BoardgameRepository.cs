@@ -18,15 +18,26 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
             && x.EstimatedMinutes == estimatedMinutes && x.LowestScoreWins == lowestScoreWins);
         if (game is null)
         {
-            game = new Boardgame { Name = name, MinPlayers = minPlayers, MaxPlayers = maxPlayers,
-                EstimatedMinutes = estimatedMinutes, LowestScoreWins = lowestScoreWins, CreatedByAccountId = accountId };
+            game = new Boardgame
+            {
+                Name = name,
+                MinPlayers = minPlayers,
+                MaxPlayers = maxPlayers,
+                EstimatedMinutes = estimatedMinutes,
+                LowestScoreWins = lowestScoreWins,
+                CreatedByAccountId = accountId
+            };
             db.Boardgames.Add(game);
         }
         var collection = await db.AccountBoardgames.FirstOrDefaultAsync(x => x.AccountId == accountId && x.BoardGameId == game.Id);
         if (collection is null)
+        {
             db.AccountBoardgames.Add(new AccountBoardgame { AccountId = accountId, BoardGame = game });
+        }
         else
+        {
             collection.IsOwned = true;
+        }
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
@@ -68,7 +79,10 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
                 db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id && a.IsOwned), x.LowestScoreWins, x.Description))
             .Take(2).ToListAsync();
         if (matches.Count > 1)
+        {
             throw new InvalidOperationException($"Er staan meerdere bordspellen met de titel {name} in de catalogus.");
+        }
+
         return matches.SingleOrDefault();
     }
 
@@ -79,13 +93,19 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         var game = await db.Boardgames.SingleOrDefaultAsync(x => x.Id == id &&
             (x.IsPublishedInCatalog || db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)
                 || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id)));
-        if (game is null) return null;
+        if (game is null)
+        {
+            return null;
+        }
         var collection = await db.AccountBoardgames.FirstOrDefaultAsync(x => x.AccountId == accountId && x.BoardGameId == id);
         if (collection is null)
         {
             db.AccountBoardgames.Add(new AccountBoardgame { AccountId = accountId, BoardGameId = id });
         }
-        else collection.IsOwned = true;
+        else
+        {
+            collection.IsOwned = true;
+        }
         await db.SaveChangesAsync();
         return new(game.Id, game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, true, game.LowestScoreWins);
     }
@@ -96,7 +116,10 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         await using var db = await dbFactory.CreateDbContextAsync();
         var collection = await db.AccountBoardgames.Include(x => x.BoardGame)
             .SingleOrDefaultAsync(x => x.AccountId == accountId && x.BoardGameId == id);
-        if (collection is null) return null;
+        if (collection is null)
+        {
+            return null;
+        }
         collection.IsOwned = false;
         await db.SaveChangesAsync();
         var game = collection.BoardGame;
@@ -123,13 +146,17 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         var game = await db.Boardgames.SingleOrDefaultAsync(x => x.Id == id &&
             db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id));
         if (game is null)
+        {
             return null;
+        }
         // De scoreregel hoort bij het gedeelde catalogusspel en mag voor alle accounts worden gecorrigeerd.
         // Andere spelgegevens blijven beschermd wanneer het spel in meerdere collecties staat.
         if ((game.IsPublishedInCatalog || await db.AccountBoardgames.AnyAsync(x => x.BoardGameId == id && x.AccountId != accountId))
             && (game.Name != name || game.MinPlayers != minPlayers || game.MaxPlayers != maxPlayers
                 || game.EstimatedMinutes != estimatedMinutes || game.LowestScoreWins != lowestScoreWins))
+        {
             throw new InvalidOperationException("Dit bordspel is gedeeld en kan niet rechtstreeks worden gewijzigd.");
+        }
 
         game.Name = name;
         game.MinPlayers = minPlayers;
@@ -145,7 +172,11 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
     {
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
-        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == id)) return false;
+        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == id))
+        {
+            return false;
+        }
+
         return await db.GameSessions.AnyAsync(x => x.BoardGameId == id);
     }
 
@@ -153,7 +184,11 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
     {
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
-        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == id)) return false;
+        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == id))
+        {
+            return false;
+        }
+
         return await db.GameExpansions.AnyAsync(x => x.BoardGameId == id);
     }
 
@@ -164,7 +199,9 @@ public sealed class BoardgameRepository(IDbContextFactory<MeepleDbContext> dbFac
         var game = await db.Boardgames.SingleOrDefaultAsync(x => x.Id == id &&
             db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id));
         if (game is null)
+        {
             return false;
+        }
 
         var collection = await db.AccountBoardgames.SingleAsync(x => x.AccountId == accountId && x.BoardGameId == id);
         db.AccountBoardgames.Remove(collection);

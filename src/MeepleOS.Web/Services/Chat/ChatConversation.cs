@@ -36,7 +36,9 @@ public sealed class ChatConversation
         string? inputExample = null)
     {
         if (!exchanges.Contains(exchange))
+        {
             throw new ArgumentException("Het verzoek hoort niet bij dit gesprek.", nameof(exchange));
+        }
 
         exchange.SetResponse(response, geminiRequests, tavilyRequests, inputExample);
         Changed?.Invoke();

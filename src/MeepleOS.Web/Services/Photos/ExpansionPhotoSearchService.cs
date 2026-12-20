@@ -26,7 +26,8 @@ public sealed class ExpansionPhotoSearchService(
             {
                 db.ExpansionPhotoSearches.Add(new ExpansionPhotoSearch
                 {
-                    AccountId = accountId, ExpansionId = id
+                    AccountId = accountId,
+                    ExpansionId = id
                 });
                 queued++;
             }
@@ -50,8 +51,13 @@ public sealed class ExpansionPhotoSearchService(
         await using var db = await factory.CreateDbContextAsync();
         var expansions = await db.GameExpansions.AsNoTracking()
             .OrderBy(x => x.BoardGame.Name).ThenBy(x => x.Name)
-            .Select(x => new { x.Id, x.Name, BoardGameName = x.BoardGame.Name,
-                HasPhoto = x.Photo != null && x.PhotoContentType != null }).ToListAsync();
+            .Select(x => new
+            {
+                x.Id,
+                x.Name,
+                BoardGameName = x.BoardGame.Name,
+                HasPhoto = x.Photo != null && x.PhotoContentType != null
+            }).ToListAsync();
         var rows = await db.ExpansionPhotoSearches.AsNoTracking()
             .Where(x => x.AccountId == accountId)
             .Select(x => new { x.ExpansionId, x.Status, x.Error }).ToListAsync();
@@ -65,9 +71,15 @@ public sealed class ExpansionPhotoSearchService(
         {
             var name = $"{expansion.BoardGameName} · {expansion.Name}";
             if (expansion.HasPhoto)
+            {
                 return new PhotoSearchItem(expansion.Id, name, "with-photo", [], null);
+            }
+
             if (!byRow.TryGetValue(expansion.Id, out var row))
+            {
                 return new PhotoSearchItem(expansion.Id, name, "not-queued", [], null);
+            }
+
             var status = row.Status switch
             {
                 "applied" or "removed" => "not-queued",
@@ -91,7 +103,10 @@ public sealed class ExpansionPhotoSearchService(
             x.Id == candidateId && x.AccountId == accountId && x.ExpansionId == expansionId)
             ?? throw new InvalidOperationException("Deze afbeelding hoort niet bij het voorstel.");
         if (await db.GameExpansions.AnyAsync(x => x.Id == expansionId && x.Photo != null))
+        {
             throw new InvalidOperationException("Deze uitbreiding heeft inmiddels een foto.");
+        }
+
         await photos.SetDefaultAsync(expansionId, candidate.Image);
         row.Status = "applied";
         row.CandidatesJson = null;

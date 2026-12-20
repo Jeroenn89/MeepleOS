@@ -1,7 +1,11 @@
 using MeepleOS.AiClient;
 
 var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-if (!File.Exists(Path.Combine(root, "MeepleOS.slnx"))) root = Directory.GetCurrentDirectory();
+if (!File.Exists(Path.Combine(root, "MeepleOS.slnx")))
+{
+    root = Directory.GetCurrentDirectory();
+}
+
 var readOnly = args.Contains("--read-only");
 if (args.Any(a => a is not ("--read-only" or "--list" or "--check-connect")))
 {
@@ -26,7 +30,11 @@ if (args.Contains("--check-connect"))
             Console.WriteLine($"{name}: {rows.GetArrayLength()} records gelezen.");
         }
     }
-    catch (Exception ex) { Console.Error.WriteLine($"MCP-leescontrole mislukt: {ex.Message}"); Environment.ExitCode = 1; }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"MCP-leescontrole mislukt: {ex.Message}");
+        Environment.ExitCode = 1;
+    }
     return;
 }
 if (args.Contains("--list"))
@@ -40,7 +48,11 @@ if (args.Contains("--list"))
             Console.WriteLine($"{title}: {rows}");
         }
     }
-    catch (Exception ex) { Console.Error.WriteLine($"Lezen mislukt: {ex.Message}"); Environment.ExitCode = 1; }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Lezen mislukt: {ex.Message}");
+        Environment.ExitCode = 1;
+    }
     return;
 }
 var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
@@ -62,8 +74,16 @@ try
     {
         Console.Write("> ");
         var command = Console.ReadLine();
-        if (command is null || command.Equals("stop", StringComparison.OrdinalIgnoreCase)) break;
-        if (string.IsNullOrWhiteSpace(command)) continue;
+        if (command is null || command.Equals("stop", StringComparison.OrdinalIgnoreCase))
+        {
+            break;
+        }
+
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            continue;
+        }
+
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
         var result = await processor.RunAsync(command, today);
@@ -71,4 +91,8 @@ try
         Console.WriteLine($"Gemini-verzoeken voor deze opdracht: {result.GeminiRequests}");
     }
 }
-catch (Exception ex) { Console.Error.WriteLine(ex.Message); Environment.ExitCode = 1; }
+catch (Exception ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    Environment.ExitCode = 1;
+}

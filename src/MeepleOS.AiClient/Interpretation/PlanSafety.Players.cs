@@ -10,16 +10,30 @@ internal static partial class PlanSafety
     {
         name = CanonicalPlayer(name, selfPlayerName);
         if (string.IsNullOrWhiteSpace(name))
+        {
             throw new ClarificationNeededException("Welke speler bedoel je?");
+        }
+
         var expanded = ExpandKnownPlayers(name, players, selfPlayerName);
         if (expanded.Count > 1)
+        {
             return;
+        }
+
         if (players.Contains(name))
+        {
             return;
+        }
+
         if (!Mentioned(command, name))
+        {
             throw new ClarificationNeededException($"Welke speler bedoel je met {name}?");
+        }
+
         if (participant && !ClearlyParticipant(command, name))
+        {
             throw new ClarificationNeededException($"Deed {name} mee aan het potje?");
+        }
 
         prepared.Add(new ActionPlan { Kind = "add_player", Name = name });
         players.Add(name);
@@ -29,17 +43,25 @@ internal static partial class PlanSafety
     {
         var name = CanonicalPlayer(rawName, selfPlayerName);
         if (players.Contains(name) || !name.Contains(' '))
+        {
             return [name];
+        }
 
         var matches = new List<List<string>>();
         void Search(string remaining, List<string> selected)
         {
             if (matches.Count > 1)
+            {
                 return;
+            }
+
             if (remaining.Length == 0)
             {
                 if (selected.Count > 1)
+                {
                     matches.Add(selected);
+                }
+
                 return;
             }
 
@@ -47,7 +69,9 @@ internal static partial class PlanSafety
             {
                 if (!remaining.StartsWith(known, StringComparison.OrdinalIgnoreCase)
                     || remaining.Length > known.Length && !char.IsWhiteSpace(remaining[known.Length]))
+                {
                     continue;
+                }
 
                 Search(remaining[known.Length..].TrimStart(), [.. selected, known]);
             }
@@ -55,9 +79,15 @@ internal static partial class PlanSafety
 
         Search(name, []);
         if (matches.Count == 1)
+        {
             return matches[0];
+        }
+
         if (matches.Count > 1 || players.Any(known => Mentioned(name, known)))
+        {
             throw new ClarificationNeededException($"Bedoel je met {name} één speler of meerdere spelers?");
+        }
+
         return [name];
     }
 
@@ -74,7 +104,9 @@ internal static partial class PlanSafety
                 $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (nameMatch.Success && !Regex.IsMatch(list[..nameMatch.Index], @"\buitbreiding\b", RegexOptions.IgnoreCase))
+            {
                 return true;
+            }
         }
 
         return Regex.IsMatch(command,

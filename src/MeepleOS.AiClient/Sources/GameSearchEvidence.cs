@@ -44,10 +44,16 @@ internal static partial class GameSearchEvidence
                 .Select(hit => (Hit: hit, Values: RawValues([hit], fact), Strength: Strength(hit, fact)))
                 .Where(item => item.Values.Count == 1)
                 .Select(item => (item.Hit, Value: item.Values[0], item.Strength)).ToList();
-            if (evidence.Count == 0) continue;
+            if (evidence.Count == 0)
+            {
+                continue;
+            }
+
             var grouped = evidence.GroupBy(item => item.Value).ToList();
             if (grouped.Count == 1)
+            {
                 return Chosen(grouped[0].Key, evidence, $"{TierName(rank)} vermeldt een eenduidige waarde");
+            }
 
             var supported = grouped.Select(group => new
             {
@@ -55,13 +61,17 @@ internal static partial class GameSearchEvidence
                 Domains = group.Select(item => new Uri(item.Hit.Url).Host).Distinct(StringComparer.OrdinalIgnoreCase).Count()
             }).OrderByDescending(item => item.Domains).ToArray();
             if (supported[0].Domains >= 2 && supported[0].Domains > supported[1].Domains)
+            {
                 return Chosen(supported[0].Value, evidence, $"{TierName(rank)}: meerdere onafhankelijke bronnen stemmen overeen");
+            }
 
             var strongest = evidence.Max(item => item.Strength);
             var strongestValues = evidence.Where(item => item.Strength == strongest).Select(item => item.Value).Distinct().ToArray();
             if (strongestValues.Length == 1
                 && strongest >= evidence.Where(item => item.Value != strongestValues[0]).Max(item => item.Strength) + 2)
+            {
                 return Chosen(strongestValues[0], evidence, $"{TierName(rank)}: expliciete spelgegevens wegen zwaarder dan een los getal");
+            }
 
             return new Decision(null, grouped.Select(group => group.Key).Order().ToArray(), [],
                 $"tegenstrijdige gegevens van {TierName(rank)}");
@@ -84,12 +94,19 @@ internal static partial class GameSearchEvidence
                 var ranges = PlayerRange.Matches(content).Cast<Match>()
                     .Where(match => IsPlayerRange(content, match)).ToArray();
                 foreach (var match in ranges)
+                {
                     Add(match.Groups[fact == "minimumaantal spelers"
                         ? (match.Groups["min"].Success ? "min" : "min2")
                         : (match.Groups["max"].Success ? "max" : "max2")].Value);
+                }
+
                 foreach (Match match in PlayerCount.Matches(content))
                 {
-                    if (!IsPlayerRange(content, match)) continue;
+                    if (!IsPlayerRange(content, match))
+                    {
+                        continue;
+                    }
+
                     Add(match.Groups[fact == "minimumaantal spelers"
                         ? (match.Groups["min"].Success ? "min" : "min2")
                         : (match.Groups["max"].Success ? "max" : "max2")].Value);
@@ -99,25 +116,43 @@ internal static partial class GameSearchEvidence
                     var number = match.Groups[match.Groups["value"].Success ? "value" : "value2"];
                     if (ranges.Any(range => number.Index >= range.Index && number.Index < range.Index + range.Length)
                         || IsQualifiedCount(content, number.Index)
-                        || fact == "maximumaantal spelers" && NoFixedMaximum.IsMatch(content)) continue;
+                        || fact == "maximumaantal spelers" && NoFixedMaximum.IsMatch(content))
+                    {
+                        continue;
+                    }
+
                     Add(number.Value);
                 }
                 if (fact == "minimumaantal spelers" || !NoFixedMaximum.IsMatch(content))
+                {
                     foreach (Match match in WordPlayerCount.Matches(content))
+                    {
                         Add(WordNumber(match.Groups["value"].Value));
+                    }
+                }
+
                 foreach (Match match in (fact == "minimumaantal spelers" ? Minimum : Maximum).Matches(content))
+                {
                     Add(match.Groups["value"].Value);
+                }
             }
             else if (fact == "speelduur")
             {
                 // Het datamodel heeft één geschatte duur; bij een bronbereik gebruiken we de bovengrens.
                 foreach (Match match in DurationLabel.Matches(content))
+                {
                     Add(match.Groups[match.Groups["max"].Success ? "max" : "min"].Value);
+                }
+
                 foreach (Match match in DurationValue.Matches(content))
                 {
                     var before = content[..match.Index];
                     var clause = before[(before.LastIndexOfAny(['.', '!', '?', '\n']) + 1)..];
-                    if (Instructional.IsMatch(clause)) continue;
+                    if (Instructional.IsMatch(clause))
+                    {
+                        continue;
+                    }
+
                     Add(match.Groups[match.Groups["max"].Success ? "max" : "min"].Value);
                 }
             }
@@ -126,7 +161,10 @@ internal static partial class GameSearchEvidence
 
         void Add(string raw)
         {
-            if (int.TryParse(raw, out var value) && value > 0) values.Add(value);
+            if (int.TryParse(raw, out var value) && value > 0)
+            {
+                values.Add(value);
+            }
         }
     }
 
@@ -137,7 +175,11 @@ internal static partial class GameSearchEvidence
 
     public static bool SupportsChosen(IReadOnlyList<GameSearchHit> hits, int value, string fact)
     {
-        if (value <= 0) return false;
+        if (value <= 0)
+        {
+            return false;
+        }
+
         var decision = Resolve(hits, fact);
         return decision.Value == value || decision.Value is null && decision.Candidates.Count == 0
             && hits.Any(hit => SupportsHit(hit, value, fact));
@@ -145,8 +187,16 @@ internal static partial class GameSearchEvidence
 
     private static bool SupportsHit(GameSearchHit hit, int value, string fact)
     {
-        if (RawValues([hit], fact).Contains(value)) return true;
-        if (fact is "minimumaantal spelers" or "maximumaantal spelers") return false;
+        if (RawValues([hit], fact).Contains(value))
+        {
+            return true;
+        }
+
+        if (fact is "minimumaantal spelers" or "maximumaantal spelers")
+        {
+            return false;
+        }
+
         var number = $@"(?<!\d){value}(?!\d)";
         var topic = fact == "speelduur"
             ? @"(?:minutes?|minuten|min\.?|speelduur|speeltijd|playing\s*time|play\s*time|duration)"
@@ -157,15 +207,26 @@ internal static partial class GameSearchEvidence
             var end = Math.Min(hit.Content.Length, match.Index + match.Length + 60);
             var context = hit.Content[start..end];
             if (Regex.IsMatch(context, topic, RegexOptions.IgnoreCase)
-                && (fact != "speelduur" || !Instructional.IsMatch(context))) return true;
+                && (fact != "speelduur" || !Instructional.IsMatch(context)))
+            {
+                return true;
+            }
         }
         return false;
     }
 
     private static bool IsPlayerRange(string content, Match match)
     {
-        if (match.Value.Contains('\n') || match.Value.Contains('\r')) return false;
-        if (!Regex.IsMatch(match.Value, @"^(?:aantal|player|spelers?)\b", RegexOptions.IgnoreCase)) return true;
+        if (match.Value.Contains('\n') || match.Value.Contains('\r'))
+        {
+            return false;
+        }
+
+        if (!Regex.IsMatch(match.Value, @"^(?:aantal|player|spelers?)\b", RegexOptions.IgnoreCase))
+        {
+            return true;
+        }
+
         return !Regex.IsMatch(content[(match.Index + match.Length)..],
             @"^[ \t]*(?:minutes?|minuten|min\.?|speelduur|speeltijd)\b", RegexOptions.IgnoreCase);
     }
@@ -180,12 +241,18 @@ internal static partial class GameSearchEvidence
 
     private static string WordNumber(string word) => word.ToLowerInvariant() switch
     {
-        "een" or "één" or "one" => "1", "twee" or "two" => "2",
-        "drie" or "three" => "3", "vier" or "four" => "4",
-        "vijf" or "five" => "5", "zes" or "six" => "6",
-        "zeven" or "seven" => "7", "acht" or "eight" => "8",
-        "negen" or "nine" => "9", "tien" or "ten" => "10",
-        "elf" or "eleven" => "11", "twaalf" or "twelve" => "12",
+        "een" or "één" or "one" => "1",
+        "twee" or "two" => "2",
+        "drie" or "three" => "3",
+        "vier" or "four" => "4",
+        "vijf" or "five" => "5",
+        "zes" or "six" => "6",
+        "zeven" or "seven" => "7",
+        "acht" or "eight" => "8",
+        "negen" or "nine" => "9",
+        "tien" or "ten" => "10",
+        "elf" or "eleven" => "11",
+        "twaalf" or "twelve" => "12",
         _ => ""
     };
 

@@ -46,7 +46,11 @@ public sealed partial class GameSessionRepository(IDbContextFactory<MeepleDbCont
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
         if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
-            && !await db.SessionPlayers.AnyAsync(x => x.Player.AccountId == accountId && x.GameSession.BoardGameId == boardGameId)) return [];
+            && !await db.SessionPlayers.AnyAsync(x => x.Player.AccountId == accountId && x.GameSession.BoardGameId == boardGameId))
+        {
+            return [];
+        }
+
         var ids = expansionIds.ToArray();
         return (await db.GameExpansions.Where(x => x.BoardGameId == boardGameId && ids.Contains(x.Id))
             .Select(x => x.Id).ToListAsync()).ToHashSet();
@@ -60,16 +64,24 @@ public sealed partial class GameSessionRepository(IDbContextFactory<MeepleDbCont
         IQueryable<GameSession> query = AccessibleSessions(db, accountId).AsNoTracking();
 
         if (boardGameId.HasValue)
+        {
             query = query.Where(x => x.BoardGameId == boardGameId.Value);
+        }
 
         if (playerId.HasValue)
+        {
             query = query.Where(x => x.Players.Any(p => p.PlayerId == playerId.Value));
+        }
 
         if (from.HasValue)
+        {
             query = query.Where(x => x.PlayedAt >= from.Value);
+        }
 
         if (to.HasValue)
+        {
             query = query.Where(x => x.PlayedAt <= to.Value);
+        }
 
         return await query
             .OrderByDescending(x => x.PlayedAt)
@@ -139,16 +151,25 @@ public sealed partial class GameSessionRepository(IDbContextFactory<MeepleDbCont
     private static async Task LinkPlayersAsync(MeepleDbContext db, IReadOnlyCollection<string> accountIds,
         IReadOnlyCollection<int> playerIds)
     {
-        if (accountIds.Count == 0 || playerIds.Count == 0) return;
+        if (accountIds.Count == 0 || playerIds.Count == 0)
+        {
+            return;
+        }
 
         var existing = (await db.AccountPlayers.AsNoTracking()
             .Where(x => accountIds.Contains(x.AccountId) && playerIds.Contains(x.PlayerId))
             .Select(x => new { x.AccountId, x.PlayerId }).ToListAsync())
             .Select(x => (x.AccountId, x.PlayerId)).ToHashSet();
         foreach (var accountId in accountIds)
-        foreach (var playerId in playerIds)
-            if (!existing.Contains((accountId, playerId)))
-                db.AccountPlayers.Add(new AccountPlayer { AccountId = accountId, PlayerId = playerId });
+        {
+            foreach (var playerId in playerIds)
+            {
+                if (!existing.Contains((accountId, playerId)))
+                {
+                    db.AccountPlayers.Add(new AccountPlayer { AccountId = accountId, PlayerId = playerId });
+                }
+            }
+        }
     }
 
     private static readonly Expression<Func<GameSession, GameSessionResult>> SessionResultProjection =

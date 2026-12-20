@@ -24,10 +24,20 @@ public static class McpActivityLogging
 
     public static string SafeParameters(IDictionary<string, JsonElement>? arguments)
     {
-        if (arguments is null) return "{}";
+        if (arguments is null)
+        {
+            return "{}";
+        }
+
         var safe = new Dictionary<string, object?>();
         foreach (var (key, value) in arguments)
-            if (Allowed.Contains(key)) safe[key] = Filter(value);
+        {
+            if (Allowed.Contains(key))
+            {
+                safe[key] = Filter(value);
+            }
+        }
+
         return JsonSerializer.Serialize(safe);
     }
 
@@ -77,10 +87,15 @@ public static class McpActivityLogging
                     await using var db = new MeepleDbContext(writeOptions);
                     db.ActivityLogs.Add(new ActivityLog
                     {
-                        AccountId = accountId, AccountReferenceId = accountId, AccountName = accountName,
+                        AccountId = accountId,
+                        AccountReferenceId = accountId,
+                        AccountName = accountName,
                         RequestId = requestId,
-                        ToolName = toolName, Parameters = parameters, Status = status,
-                        CreatedAt = started, ErrorMessage = error
+                        ToolName = toolName,
+                        Parameters = parameters,
+                        Status = status,
+                        CreatedAt = started,
+                        ErrorMessage = error
                     });
                     await db.SaveChangesAsync(CancellationToken.None);
                 }

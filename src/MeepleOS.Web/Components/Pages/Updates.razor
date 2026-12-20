@@ -17,7 +17,10 @@
     @foreach (var group in History)
     {
         var visibleItems = group.Items.Where(item => activeType == "Alles" || item.Type == activeType).ToArray();
-        if (visibleItems.Length == 0) continue;
+        if (visibleItems.Length == 0)
+        {
+            continue;
+        }
         <section class="updates-day" aria-label="Updates van @group.Date.ToString("d MMMM yyyy", DutchCulture)">
             <h2>@group.Date.ToString("d MMMM yyyy", DutchCulture)</h2>
             <ol class="updates-list">

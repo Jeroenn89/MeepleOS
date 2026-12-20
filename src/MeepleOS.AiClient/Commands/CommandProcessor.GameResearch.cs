@@ -22,13 +22,21 @@ public sealed partial class CommandProcessor
                     && string.Equals(session.Boardgame, action.Name, StringComparison.OrdinalIgnoreCase))).ToArray())
             {
                 var match = await tools.CallAsync("find_boardgame_in_catalog", new { name = action.Name!.Trim() }, ct);
-                if (match.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+                if (match.ValueKind != System.Text.Json.JsonValueKind.Object)
+                {
+                    continue;
+                }
+
                 var canonicalName = match.GetProperty("name").GetString()!;
                 catalog.Boardgames.Add(new Item(match.GetProperty("id").GetInt32(), canonicalName,
                     IsOwned: false, CatalogOnly: true));
                 action.Kind = "add_to_collection";
                 action.Name = canonicalName;
-                if (plan.Question is not null && MissingFactsQuestion.IsMatch(plan.Question)) plan.Question = null;
+                if (plan.Question is not null && MissingFactsQuestion.IsMatch(plan.Question))
+                {
+                    plan.Question = null;
+                }
+
                 onTrace?.Invoke($"{canonicalName} gevonden in de gedeelde catalogus; online zoeken overgeslagen.");
             }
         }
@@ -39,10 +47,17 @@ public sealed partial class CommandProcessor
             {
                 PendingSearchName = newGame;
                 IReadOnlyList<string> missing = PlanSafety.MissingGameFacts(fullCommand);
-                if (rejectedChoices && missing.Count == 0) missing = ["speelduur"];
+                if (rejectedChoices && missing.Count == 0)
+                {
+                    missing = ["speelduur"];
+                }
+
                 onTrace?.Invoke($"Tavily zoekt voor {newGame}: {string.Join(", ", missing)}.");
                 if (gameSearch is TavilyGameSearch { IsConfigured: false })
+                {
                     onTrace?.Invoke("Tavily overgeslagen: TAVILY_API_KEY ontbreekt.");
+                }
+
                 searchHits = await gameSearch.SearchAsync(newGame, plan.AlternativeGameName, missing,
                     chosenHit is null ? null : TavilyGameSearch.BggId(chosenHit), RejectedBggIds, ct);
                 if (rejectedChoices && searchHits.Count == 0)
@@ -82,8 +97,11 @@ public sealed partial class CommandProcessor
                     onTrace?.Invoke($"Bron bevestigt spelnaam voor {newGame}: {verifiedGameName}.");
                 }
                 if (gameSearch is not TavilyGameSearch { IsConfigured: false })
+                {
                     onTrace?.Invoke($"Tavily geslaagd voor {newGame}; {searchHits.Count} bronresultaten, "
                         + $"bruikbare gegevens: {string.Join(", ", missing.Where(fact => GameSearchEvidence.HasFact(searchHits, fact)))}.");
+                }
+
                 TraceSearchEvidence(newGame, missing, searchHits);
                 if (CanUseOriginalPlan(fullCommand, translatedSource ? alternativeName! : newGame,
                     originalPlan, missing, searchHits))
@@ -95,29 +113,49 @@ public sealed partial class CommandProcessor
                     plan = await ReplanFromSourcesAsync(fullCommand, plannerCommand, newGame, catalog,
                         today, searchHits, originalPlan, ct);
                     if (translatedSource && plan.Actions is not null)
+                    {
                         foreach (var action in plan.Actions)
                         {
                             if (action.Kind == "add_boardgame" && (GameTitleMatcher.SameTitle(action.Name, alternativeName)
-                                || GameTitleMatcher.SameTitle(action.Name, newGame))) action.Name = newGame;
+                                || GameTitleMatcher.SameTitle(action.Name, newGame)))
+                            {
+                                action.Name = newGame;
+                            }
+
                             if (action.Kind == "record_session" && (GameTitleMatcher.SameTitle(action.Boardgame, alternativeName)
-                                || GameTitleMatcher.SameTitle(action.Boardgame, newGame))) action.Boardgame = newGame;
+                                || GameTitleMatcher.SameTitle(action.Boardgame, newGame)))
+                            {
+                                action.Boardgame = newGame;
+                            }
                         }
+                    }
                 }
-                else onTrace?.Invoke("Geen brongegeven naar Gemini doorgestuurd: geen ontbrekend veld met getal en onderwerp in de Tavily-resultaten.");
+                else
+                {
+                    onTrace?.Invoke("Geen brongegeven naar Gemini doorgestuurd: geen ontbrekend veld met getal en onderwerp in de Tavily-resultaten.");
+                }
             }
         }
         if (verifiedGameName is not null && plan.Actions is not null)
+        {
             foreach (var action in plan.Actions)
             {
                 if (action.Kind == "add_boardgame" && (chosenHit is not null
                     || GameTitleMatcher.SearchScore(action.Name, verifiedGameName).HasValue
                     || GameTitleMatcher.SearchScore(action.Name, verifiedRequestedName).HasValue))
+                {
                     action.Name = verifiedGameName;
+                }
+
                 if (action.Kind == "record_session" && (chosenHit is not null
                     || GameTitleMatcher.SearchScore(action.Boardgame, verifiedGameName).HasValue
                     || GameTitleMatcher.SearchScore(action.Boardgame, verifiedRequestedName).HasValue))
+                {
                     action.Boardgame = verifiedGameName;
+                }
             }
+        }
+
         return (plan, searchHits, verifiedGameName, null);
     }
 
@@ -125,7 +163,10 @@ public sealed partial class CommandProcessor
         IReadOnlyList<string> missingFacts, IReadOnlyList<GameSearchHit> hits)
     {
         if (hits.Count == 0 || originalPlan.Actions is not { Count: > 0 }
-            || !string.IsNullOrWhiteSpace(originalPlan.Question)) return false;
+            || !string.IsNullOrWhiteSpace(originalPlan.Question))
+        {
+            return false;
+        }
 
         var singleBggGame = hits.All(hit => TavilyGameSearch.IsMatchingBgg(hit, gameName))
             && hits.Select(TavilyGameSearch.BggId).Distinct().Count() == 1;
@@ -133,11 +174,23 @@ public sealed partial class CommandProcessor
             && (TavilyGameSearch.IsMatchingBgg(hit, gameName)
                 || GamePageSelector.IsMatchingGeneral(hit, gameName))
             && missingFacts.All(fact => GameSearchEvidence.HasFact([hit], fact)));
-        if (!singleBggGame && !trustedComplete) return false;
+        if (!singleBggGame && !trustedComplete)
+        {
+            return false;
+        }
+
         var nameIsClear = !singleBggGame || !TavilyGameSearch.NeedsNameReview(hits[0], gameName);
-        if (!nameIsClear) return false;
+        if (!nameIsClear)
+        {
+            return false;
+        }
+
         var factsAreComplete = missingFacts.All(fact => GameSearchEvidence.HasFact(hits, fact));
-        if (!factsAreComplete) return false;
+        if (!factsAreComplete)
+        {
+            return false;
+        }
+
         var mentionsPlayed = Regex.IsMatch(command, @"\b(?:gespeeld|speelde)\b", RegexOptions.IgnoreCase);
         var hasSessionAction = originalPlan.Actions.Any(action => action.Kind == "record_session");
 
@@ -164,16 +217,28 @@ public sealed partial class CommandProcessor
             {
                 var mentioned = match.Groups["game"].Value.Trim();
                 if (!catalog.Boardgames.Any(game => game.Name.Equals(mentioned, StringComparison.OrdinalIgnoreCase)))
+                {
                     newGame = mentioned;
+                }
             }
         }
-        if (rejectedChoices && newGame is null) newGame = PendingSearchName;
-        if (chosenHit is not null) newGame = PendingSearchName;
+        if (rejectedChoices && newGame is null)
+        {
+            newGame = PendingSearchName;
+        }
+
+        if (chosenHit is not null)
+        {
+            newGame = PendingSearchName;
+        }
+
         if (newGame is null && PendingCommand is not null && Regex.IsMatch(command, @"\bzoek\b", RegexOptions.IgnoreCase))
         {
             var match = GameInRegistration.Match(fullCommand);
             if (match.Success && !catalog.Boardgames.Any(game => game.Name.Equals(match.Groups["game"].Value, StringComparison.OrdinalIgnoreCase)))
+            {
                 newGame = match.Groups["game"].Value;
+            }
         }
         return newGame;
     }
@@ -181,7 +246,11 @@ public sealed partial class CommandProcessor
     private void TraceSearchEvidence(string gameName, IReadOnlyList<string> missingFacts,
         IReadOnlyList<GameSearchHit> searchHits)
     {
-        if (onTrace is null) return;
+        if (onTrace is null)
+        {
+            return;
+        }
+
         try
         {
             foreach (var hit in searchHits)
@@ -207,6 +276,8 @@ public sealed partial class CommandProcessor
             onTrace($"Tavily-waarden konden niet als getallen worden gelezen: {ex.GetType().Name}.");
         }
         foreach (var fact in missingFacts.Where(fact => !GameSearchEvidence.HasFact(searchHits, fact)))
+        {
             onTrace($"Tavily-gegeven ontbreekt: {fact}; geen bronfragment met een getal bij dit onderwerp.");
+        }
     }
 }

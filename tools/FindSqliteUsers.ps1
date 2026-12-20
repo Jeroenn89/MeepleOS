@@ -38,25 +38,43 @@ public static class RestartManagerFiles
         var key = new StringBuilder(33);
         uint handle;
         int code = RmStartSession(out handle, 0, key);
-        if (code != 0) throw new InvalidOperationException("RmStartSession: " + code);
+        if (code != 0)
+        {
+            throw new InvalidOperationException("RmStartSession: " + code);
+        }
         try
         {
             code = RmRegisterResources(handle, (uint)files.Length, files, 0, IntPtr.Zero, 0, IntPtr.Zero);
-            if (code != 0) throw new InvalidOperationException("RmRegisterResources: " + code);
+            if (code != 0)
+            {
+                throw new InvalidOperationException("RmRegisterResources: " + code);
+            }
             uint needed;
             uint count = 0;
             uint reboot = 0;
             code = RmGetList(handle, out needed, ref count, Array.Empty<ProcessInfo>(), ref reboot);
-            if (code == 0) return Array.Empty<ProcessInfo>();
-            if (code != 234) throw new InvalidOperationException("RmGetList: " + code);
+            if (code == 0)
+            {
+                return Array.Empty<ProcessInfo>();
+            }
+            if (code != 234)
+            {
+                throw new InvalidOperationException("RmGetList: " + code);
+            }
             var result = new ProcessInfo[needed];
             count = needed;
             code = RmGetList(handle, out needed, ref count, result, ref reboot);
-            if (code != 0) throw new InvalidOperationException("RmGetList: " + code);
+            if (code != 0)
+            {
+                throw new InvalidOperationException("RmGetList: " + code);
+            }
             Array.Resize(ref result, (int)count);
             return result;
         }
-        finally { RmEndSession(handle); }
+        finally
+        {
+            RmEndSession(handle);
+        }
     }
 }
 '@

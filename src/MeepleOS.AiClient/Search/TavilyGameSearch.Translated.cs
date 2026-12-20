@@ -28,17 +28,23 @@ public sealed partial class TavilyGameSearch
             needsDuration ? "playing time minutes" : ""
         }.Where(term => term.Length > 0));
         if (dutchTerms.Length == 0)
+        {
             return [];
+        }
 
         var localMatches = await SearchInitialAndOfficialAsync(requestedName, missingFacts, excludedBggIds, ct);
         if (HasCompleteTrustedSource(localMatches, requestedName, missingFacts))
+        {
             return localMatches;
+        }
 
         var internationalResults = await searchClient.QueryAsync(
             $"{alternativeName} board game {englishTerms}", ct);
         var internationalMatches = MatchingHits(internationalResults, alternativeName, excludedBggIds);
         if (internationalMatches.Count == 0)
+        {
             return localMatches;
+        }
 
         var aliasEvidence = localMatches.Concat(internationalResults).ToArray();
         if (!aliasEvidence.Any(hit => ProvesSameGame(hit, requestedName, alternativeName)))
@@ -69,7 +75,9 @@ public sealed partial class TavilyGameSearch
         var matchesBaseGame = IsMatchingBgg(hit, requestedName) || IsMatchingBgg(hit, alternativeName)
             || IsMatchingGeneral(hit, requestedName) || IsMatchingGeneral(hit, alternativeName);
         if (!matchesBaseGame)
+        {
             return false;
+        }
 
         var page = $"{hit.Title} {hit.Content}";
         return Mentions(page, requestedName) && Mentions(page, alternativeName);

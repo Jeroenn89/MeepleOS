@@ -58,7 +58,10 @@ static class CounterChecks
 
     private static void Check(bool condition, string label)
     {
-        if (!condition) throw new Exception($"Test mislukt: {label}");
+        if (!condition)
+        {
+            throw new Exception($"Test mislukt: {label}");
+        }
     }
 
     private sealed class CounterPlanner(Plan plan) : IPlanner, IRequestCounter
@@ -95,7 +98,9 @@ static class CounterChecks
         {
             Calls++;
             if (fail)
+            {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            }
 
             var results = new[] { new
             {
@@ -117,7 +122,9 @@ static class CounterChecks
         {
             Calls++;
             if (Calls < 3)
+            {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            }
 
             var plan = JsonSerializer.Serialize(new Plan { Actions = [new ActionPlan { Kind = "get_boardgames" }] });
             var response = new { candidates = new[] { new { content = new { parts = new[] { new { text = plan } } } } } };

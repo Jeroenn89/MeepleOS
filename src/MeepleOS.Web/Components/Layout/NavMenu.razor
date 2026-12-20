@@ -59,7 +59,9 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
+        {
             await JS.InvokeVoidAsync("meepleHeaderScroll.start");
+        }
         await JS.InvokeVoidAsync("meepleTheme.apply");
     }
 

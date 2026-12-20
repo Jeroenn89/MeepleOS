@@ -30,30 +30,53 @@ internal sealed class TavilySearchClient(HttpClient http, string apiKey, Action<
             RequestCount++;
             response = await http.SendAsync(request, ct);
         }
-        catch (HttpRequestException) { throw new GameSearchUnavailableException("Tavily is tijdelijk niet bereikbaar. Probeer het later opnieuw."); }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new GameSearchUnavailableException("Tavily reageerde niet op tijd. Probeer het later opnieuw."); }
+        catch (HttpRequestException)
+        {
+            throw new GameSearchUnavailableException("Tavily is tijdelijk niet bereikbaar. Probeer het later opnieuw.");
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new GameSearchUnavailableException("Tavily reageerde niet op tijd. Probeer het later opnieuw.");
+        }
         using (response)
         {
-        if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired)
-            throw new GameSearchUnavailableException("Tavily heeft zijn zoeklimiet bereikt. Probeer het later opnieuw.");
-        if (!response.IsSuccessStatusCode) throw new GameSearchUnavailableException($"Tavily is tijdelijk niet beschikbaar (HTTP {(int)response.StatusCode}).");
-        JsonDocument json;
-        try { json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct); }
-        catch (JsonException) { throw new GameSearchUnavailableException("Tavily gaf geen leesbaar zoekresultaat. Probeer het later opnieuw."); }
-        using (json)
-        {
-        if (!json.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
-        {
-            onTrace?.Invoke("Tavily gaf geen resultatenlijst terug.");
-            return [];
-        }
-        var returned = results.EnumerateArray().Take(5).Select(hit => new GameSearchHit(
-            hit.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
-            hit.TryGetProperty("url", out var url) ? url.GetString() ?? "" : "",
-            hit.TryGetProperty("content", out var content) ? content.GetString() ?? "" : "")).ToList();
-        if (results.GetArrayLength() > 5) onTrace?.Invoke($"Tavily: {results.GetArrayLength() - 5} extra resultaten buiten de ingestelde limiet van 5.");
-        return returned;
-        }
+            if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired)
+            {
+                throw new GameSearchUnavailableException("Tavily heeft zijn zoeklimiet bereikt. Probeer het later opnieuw.");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new GameSearchUnavailableException($"Tavily is tijdelijk niet beschikbaar (HTTP {(int)response.StatusCode}).");
+            }
+
+            JsonDocument json;
+            try
+            {
+                json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            }
+            catch (JsonException)
+            {
+                throw new GameSearchUnavailableException("Tavily gaf geen leesbaar zoekresultaat. Probeer het later opnieuw.");
+            }
+            using (json)
+            {
+                if (!json.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+                {
+                    onTrace?.Invoke("Tavily gaf geen resultatenlijst terug.");
+                    return [];
+                }
+                var returned = results.EnumerateArray().Take(5).Select(hit => new GameSearchHit(
+                    hit.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
+                    hit.TryGetProperty("url", out var url) ? url.GetString() ?? "" : "",
+                    hit.TryGetProperty("content", out var content) ? content.GetString() ?? "" : "")).ToList();
+                if (results.GetArrayLength() > 5)
+                {
+                    onTrace?.Invoke($"Tavily: {results.GetArrayLength() - 5} extra resultaten buiten de ingestelde limiet van 5.");
+                }
+
+                return returned;
+            }
         }
     }
 
@@ -84,7 +107,10 @@ internal sealed class TavilySearchClient(HttpClient http, string apiKey, Action<
         using (response)
         {
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired)
+            {
                 throw new GameSearchUnavailableException("Tavily heeft zijn zoeklimiet bereikt. Probeer het later opnieuw.");
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 onTrace?.Invoke($"Tavily kon de productpagina niet uitlezen (HTTP {(int)response.StatusCode}).");
@@ -94,13 +120,20 @@ internal sealed class TavilySearchClient(HttpClient http, string apiKey, Action<
             {
                 using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
                 if (!json.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+                {
                     return null;
+                }
+
                 foreach (var result in results.EnumerateArray())
                 {
                     if (!result.TryGetProperty("url", out var resultUrl)
                         || !url.Equals(resultUrl.GetString(), StringComparison.OrdinalIgnoreCase)
                         || !result.TryGetProperty("raw_content", out var raw)
-                        || raw.ValueKind != JsonValueKind.String) continue;
+                        || raw.ValueKind != JsonValueKind.String)
+                    {
+                        continue;
+                    }
+
                     var content = raw.GetString();
                     return string.IsNullOrWhiteSpace(content) ? null : content;
                 }

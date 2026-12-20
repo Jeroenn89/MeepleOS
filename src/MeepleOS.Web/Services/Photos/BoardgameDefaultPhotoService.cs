@@ -43,7 +43,10 @@ public sealed class BoardgameDefaultPhotoService(IDbContextFactory<MeepleDbConte
         var games = db.Boardgames.AsNoTracking().AsQueryable();
         var search = query?.Trim();
         if (!string.IsNullOrWhiteSpace(search))
+        {
             games = games.Where(x => EF.Functions.Like(x.Name, $"%{search}%"));
+        }
+
         games = filter switch
         {
             "missing" => games.Where(x => x.DefaultPhoto == null || x.DefaultPhotoContentType == null),
@@ -97,7 +100,10 @@ public sealed class BoardgameDefaultPhotoService(IDbContextFactory<MeepleDbConte
     {
         await RequireAdminAsync();
         if (bytes.Length is 0 or > BoardgamePhotoService.MaxStoredBytes)
+        {
             throw new ArgumentException("Kies een afbeelding van maximaal 2 MB.");
+        }
+
         var type = BoardgamePhotoService.DetectContentType(bytes)
             ?? throw new ArgumentException("Kies een PNG-, JPEG- of WebP-afbeelding.");
         await using var db = await factory.CreateDbContextAsync();
@@ -112,7 +118,10 @@ public sealed class BoardgameDefaultPhotoService(IDbContextFactory<MeepleDbConte
         await RequireAdminAsync();
         if (pngBytes.Length is 0 or > BoardgamePhotoService.MaxStoredBytes
             || BoardgamePhotoService.DetectContentType(pngBytes) != "image/png")
+        {
             throw new ArgumentException("De bewerkte afbeelding moet een PNG van maximaal 2 MB zijn.");
+        }
+
         await using var db = await factory.CreateDbContextAsync();
         var game = await db.Boardgames.SingleOrDefaultAsync(x => x.Id == boardGameId
             && x.DefaultPhoto != null && x.DefaultPhotoContentType != null)
@@ -154,7 +163,10 @@ public sealed class BoardgameDefaultPhotoService(IDbContextFactory<MeepleDbConte
         var allowed = await db.UserRoles.Join(db.Roles.Where(role => role.Name == "Admin"),
             assignment => assignment.RoleId, role => role.Id, (assignment, role) => assignment.UserId)
             .AnyAsync(id => id == accountId);
-        if (!allowed) throw new UnauthorizedAccessException("Alleen beheerders kunnen standaardafbeeldingen beheren.");
+        if (!allowed)
+        {
+            throw new UnauthorizedAccessException("Alleen beheerders kunnen standaardafbeeldingen beheren.");
+        }
     }
 
     private static void SetPhoto(MeepleOS.DataLayer.Data.Models.Boardgame game, byte[] bytes, string contentType)

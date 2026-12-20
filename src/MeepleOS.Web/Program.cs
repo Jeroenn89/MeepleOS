@@ -16,7 +16,10 @@ builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 var dbPath = Environment.GetEnvironmentVariable("MEEPLEOS_DB_PATH");
 if (string.IsNullOrWhiteSpace(dbPath))
+{
     throw new InvalidOperationException("Stel MEEPLEOS_DB_PATH expliciet in voor de website.");
+}
+
 dbPath = Path.GetFullPath(dbPath);
 Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
 var root = Path.GetFullPath(Environment.GetEnvironmentVariable("MEEPLEOS_ROOT")
@@ -76,13 +79,18 @@ try
     // A routine start only needs a read. MigrateAsync takes a SQLite write lock even when
     // the schema is current, which conflicts with other local database users.
     if ((await db.Database.GetPendingMigrationsAsync()).Any())
+    {
         await db.Database.MigrateAsync();
+    }
 }
 catch (Exception ex)
 {
     if ((ex as SqliteException ?? ex.GetBaseException() as SqliteException) is { } sqlite)
+    {
         app.Logger.LogError(ex, "SQLite startup error {Code}/{ExtendedCode} for {DatabasePath}",
             sqlite.SqliteErrorCode, sqlite.SqliteExtendedErrorCode, dbPath);
+    }
+
     throw;
 }
 await LegacyAccountBootstrap.RunAsync(app.Services);
@@ -91,7 +99,10 @@ var urls = (builder.Configuration["urls"] ?? Environment.GetEnvironmentVariable(
 var exposed = urls.Any(url => Uri.TryCreate(url.Replace("*", "0.0.0.0").Replace("+", "0.0.0.0"), UriKind.Absolute, out var uri)
     && uri.Host is not ("localhost" or "127.0.0.1" or "[::1]" or "::1"));
 if (exposed && !urls.All(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+{
     throw new InvalidOperationException("Gebruik HTTPS wanneer de website op het netwerk luistert.");
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

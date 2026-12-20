@@ -38,7 +38,10 @@ public sealed partial class CommandProcessor(IMeepleTools tools, IPlanner planne
     public async Task<CommandResult> RunAsync(string command, DateOnly today, CancellationToken ct = default)
     {
         var immediateResult = PrepareConversation(command);
-        if (immediateResult is not null) return immediateResult;
+        if (immediateResult is not null)
+        {
+            return immediateResult;
+        }
 
         var fullCommand = PendingCommand is null ? command : $"{PendingCommand}{Environment.NewLine}Aanvullende gegevens: {command}";
         onTrace?.Invoke($"Pending={(PendingCommand is not null)}; contextlengte={fullCommand.Length}.");
@@ -51,11 +54,17 @@ public sealed partial class CommandProcessor(IMeepleTools tools, IPlanner planne
             var interpretation = await InterpretAsync(command, fullCommand, catalog, today, ct);
             if (PendingCommand is not null && PendingQuestion is not null
                 && MissingFactsQuestion.IsMatch(PendingQuestion))
+            {
                 MergePendingActions(interpretation.Plan);
+            }
+
             var research = await ResearchGameAsync(command, fullCommand, interpretation.PlannerCommand,
                 interpretation.Plan, catalog, interpretation.ChosenHit, interpretation.RejectedChoices,
                 today, countBefore, ct);
-            if (research.EarlyResult is not null) return research.EarlyResult;
+            if (research.EarlyResult is not null)
+            {
+                return research.EarlyResult;
+            }
 
             return await FinishAsync(fullCommand, research.Plan, catalog, research.Hits,
                 research.VerifiedGameName, today, countBefore, completed, ct);
@@ -72,9 +81,15 @@ public sealed partial class CommandProcessor(IMeepleTools tools, IPlanner planne
         catch (Exception ex)
         {
             onError?.Invoke(ex);
-            if (ex is GameSearchUnavailableException) onTrace?.Invoke($"Tavily-aanroep mislukt: {ex.Message}");
+            if (ex is GameSearchUnavailableException)
+            {
+                onTrace?.Invoke($"Tavily-aanroep mislukt: {ex.Message}");
+            }
+
             if (RegistrationIntent.IsMatch(fullCommand) && (completed.Count == 0 || fullCommand.Contains("gespeeld", StringComparison.OrdinalIgnoreCase)))
+            {
                 PendingCommand = fullCommand;
+            }
             else if (completed.Count == 0)
             {
                 PendingCommand = null;
@@ -94,12 +109,7 @@ public sealed partial class CommandProcessor(IMeepleTools tools, IPlanner planne
     {
         if (PendingCommand is not null && command.Trim().Equals("annuleer", StringComparison.OrdinalIgnoreCase))
         {
-            PendingCommand = null;
-            PendingQuestion = null;
-            PendingChoices = [];
-            PendingSearchName = null;
-            RejectedBggIds = [];
-            PendingActions = [];
+            ClearPendingConversation();
             return new CommandResult("Opdracht geannuleerd; niets opgeslagen.", 0);
         }
 
@@ -107,23 +117,34 @@ public sealed partial class CommandProcessor(IMeepleTools tools, IPlanner planne
             || PendingQuestion is null && !FollowUpWithoutQuestion.IsMatch(command)))
         {
             onTrace?.Invoke("Nieuwe opdracht vervangt de lopende registratie.");
-            PendingCommand = null;
-            PendingQuestion = null;
-            PendingChoices = [];
-            PendingSearchName = null;
-            RejectedBggIds = [];
-            PendingActions = [];
+            ClearPendingConversation();
         }
         return null;
+    }
+
+    private void ClearPendingConversation()
+    {
+        PendingCommand = null;
+        PendingQuestion = null;
+        PendingChoices = [];
+        PendingSearchName = null;
+        RejectedBggIds = [];
+        PendingActions = [];
     }
 
     private bool SameGameFactsFollowUp(string command)
     {
         if (PendingCommand is null || PendingQuestion is null || !MissingFactsQuestion.IsMatch(PendingQuestion))
+        {
             return false;
+        }
+
         var facts = PlanSafety.UserGameFacts(command);
         if (!facts.MinPlayers.HasValue && !facts.MaxPlayers.HasValue && !facts.NoMaximum && !facts.Minutes.HasValue)
+        {
             return false;
+        }
+
         var game = PendingSearchName;
         if (string.IsNullOrWhiteSpace(game))
         {
@@ -137,7 +158,11 @@ public sealed partial class CommandProcessor(IMeepleTools tools, IPlanner planne
 
     private void MergePendingActions(Plan plan)
     {
-        if (PendingActions.Count == 0) return;
+        if (PendingActions.Count == 0)
+        {
+            return;
+        }
+
         plan.Actions ??= [];
         foreach (var previous in PendingActions.Where(action => action.Kind is "add_boardgame" or "record_session"))
         {
@@ -147,67 +172,130 @@ public sealed partial class CommandProcessor(IMeepleTools tools, IPlanner planne
             if (current is null)
             {
                 var copy = Clone(previous);
-                if (copy.Kind == "add_boardgame") plan.Actions.Insert(0, copy);
-                else plan.Actions.Add(copy);
+                if (copy.Kind == "add_boardgame")
+                {
+                    plan.Actions.Insert(0, copy);
+                }
+                else
+                {
+                    plan.Actions.Add(copy);
+                }
+
                 continue;
             }
             if (current.Kind == "record_session")
             {
                 current.PlayedAt ??= previous.PlayedAt;
                 foreach (var player in previous.Players)
+                {
                     if (!current.Players.Any(candidate => string.Equals(candidate.Name, player.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
                         current.Players.Add(new ParticipantPlan
-                            { Name = player.Name, Score = player.Score, Position = player.Position });
-                if (current.Winners.Count == 0) current.Winners = [.. previous.Winners];
-                if (current.Expansions.Count == 0) current.Expansions = [.. previous.Expansions];
+                        { Name = player.Name, Score = player.Score, Position = player.Position });
+                    }
+                }
+
+                if (current.Winners.Count == 0)
+                {
+                    current.Winners = [.. previous.Winners];
+                }
+
+                if (current.Expansions.Count == 0)
+                {
+                    current.Expansions = [.. previous.Expansions];
+                }
             }
         }
     }
 
     private static string NormalizeGameFactQuestion(string question, string command)
     {
-        if (!MissingFactsQuestion.IsMatch(question)) return question;
+        if (!MissingFactsQuestion.IsMatch(question))
+        {
+            return question;
+        }
+
         var missing = PlanSafety.MissingGameFacts(command);
         var minimum = missing.Contains("minimumaantal spelers");
         var maximum = missing.Contains("maximumaantal spelers");
         var duration = missing.Contains("speelduur");
         if (duration && !minimum && !maximum)
+        {
             return "Wat is de speelduur van het spel in minuten?";
+        }
+
         if (!duration && minimum && maximum)
+        {
             return "Wat zijn het minimumaantal en maximumaantal spelers?";
+        }
+
         if (!duration && minimum)
+        {
             return "Wat is het minimumaantal spelers?";
+        }
+
         if (!duration && maximum)
+        {
             return "Wat is het maximumaantal spelers (of is er geen vast maximum)?";
+        }
+
         if (duration && (minimum || maximum)
             && (!Regex.IsMatch(question, @"speler|minimum|maximum", RegexOptions.IgnoreCase)
                 || !Regex.IsMatch(question, @"speelduur|speeltijd|hoelang|hoe\s+lang|duurt", RegexOptions.IgnoreCase)))
+        {
             return minimum && maximum
                 ? "Wat zijn het minimumaantal spelers, maximumaantal spelers en de speelduur in minuten?"
                 : $"Wat zijn het {(minimum ? "minimumaantal" : "maximumaantal")} spelers en de speelduur in minuten?";
+        }
+
         return question;
     }
 
     private static string? GameFactExample(string question, string command)
     {
-        if (!MissingFactsQuestion.IsMatch(question)) return null;
+        if (!MissingFactsQuestion.IsMatch(question))
+        {
+            return null;
+        }
+
         var missing = PlanSafety.MissingGameFacts(command);
         var players = missing.Contains("minimumaantal spelers") || missing.Contains("maximumaantal spelers");
         var duration = missing.Contains("speelduur");
-        if (players && duration) return "Bijvoorbeeld: 2–5 spelers, 60 minuten";
-        if (duration) return "Bijvoorbeeld: 60 minuten";
-        if (players) return "Bijvoorbeeld: 2–5 spelers";
+        if (players && duration)
+        {
+            return "Bijvoorbeeld: 2–5 spelers, 60 minuten";
+        }
+
+        if (duration)
+        {
+            return "Bijvoorbeeld: 60 minuten";
+        }
+
+        if (players)
+        {
+            return "Bijvoorbeeld: 2–5 spelers";
+        }
+
         return null;
     }
 
     private static ActionPlan Clone(ActionPlan source) => new()
     {
-        Kind = source.Kind, Name = source.Name, Id = source.Id, Boardgame = source.Boardgame,
-        MinPlayers = source.MinPlayers, MaxPlayers = source.MaxPlayers, NoMaximum = source.NoMaximum,
-        EstimatedMinutes = source.EstimatedMinutes, Description = source.Description,
-        PlayedAt = source.PlayedAt, Players = source.Players.Select(player => new ParticipantPlan
-            { Name = player.Name, Score = player.Score, Position = player.Position }).ToList(),
-        Winners = [.. source.Winners], Expansions = [.. source.Expansions], Notes = source.Notes,
+        Kind = source.Kind,
+        Name = source.Name,
+        Id = source.Id,
+        Boardgame = source.Boardgame,
+        MinPlayers = source.MinPlayers,
+        MaxPlayers = source.MaxPlayers,
+        NoMaximum = source.NoMaximum,
+        EstimatedMinutes = source.EstimatedMinutes,
+        Description = source.Description,
+        PlayedAt = source.PlayedAt,
+        Players = source.Players.Select(player => new ParticipantPlan
+        { Name = player.Name, Score = player.Score, Position = player.Position }).ToList(),
+        Winners = [.. source.Winners],
+        Expansions = [.. source.Expansions],
+        Notes = source.Notes,
         ChangesJson = source.ChangesJson
     };
 }

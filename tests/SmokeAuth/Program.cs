@@ -3,9 +3,17 @@ using MeepleOS.DataLayer.Data.Models;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
-if (args.Length != 1) throw new ArgumentException("Geef een nieuw tijdelijk databasepad op.");
+if (args.Length != 1)
+{
+    throw new ArgumentException("Geef een nieuw tijdelijk databasepad op.");
+}
+
 var path = Path.GetFullPath(args[0]);
-if (File.Exists(path)) throw new InvalidOperationException("De testdatabase bestaat al.");
+if (File.Exists(path))
+{
+    throw new InvalidOperationException("De testdatabase bestaat al.");
+}
+
 await using var db = new MeepleDbContext(new DbContextOptionsBuilder<MeepleDbContext>()
     .UseSqlite($"Data Source={path};Pooling=False").Options);
 await db.Database.MigrateAsync();

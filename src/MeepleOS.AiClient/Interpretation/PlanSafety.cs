@@ -38,9 +38,21 @@ internal static partial class PlanSafety
     {
         var facts = UserGameFacts(command);
         var missing = new List<string>();
-        if (!facts.MinPlayers.HasValue) missing.Add("minimumaantal spelers");
-        if (!facts.MaxPlayers.HasValue && !facts.NoMaximum) missing.Add("maximumaantal spelers");
-        if (!facts.Minutes.HasValue) missing.Add("speelduur");
+        if (!facts.MinPlayers.HasValue)
+        {
+            missing.Add("minimumaantal spelers");
+        }
+
+        if (!facts.MaxPlayers.HasValue && !facts.NoMaximum)
+        {
+            missing.Add("maximumaantal spelers");
+        }
+
+        if (!facts.Minutes.HasValue)
+        {
+            missing.Add("speelduur");
+        }
+
         return missing;
     }
 
@@ -68,7 +80,11 @@ internal static partial class PlanSafety
                     }
                     break;
                 case 1:
-                    if (int.TryParse(match.Groups["value"].Value, out var explicitMin)) minimum = explicitMin;
+                    if (int.TryParse(match.Groups["value"].Value, out var explicitMin))
+                    {
+                        minimum = explicitMin;
+                    }
+
                     break;
                 case 2:
                     if (int.TryParse(match.Groups["value"].Value, out var explicitMax))
@@ -79,7 +95,11 @@ internal static partial class PlanSafety
                     break;
                 case 3: maximum = null; noMaximum = true; break;
                 case 4:
-                    if (int.TryParse(match.Groups["value"].Value, out var explicitMinutes)) minutes = explicitMinutes;
+                    if (int.TryParse(match.Groups["value"].Value, out var explicitMinutes))
+                    {
+                        minutes = explicitMinutes;
+                    }
+
                     break;
             }
         }
@@ -90,7 +110,9 @@ internal static partial class PlanSafety
         IReadOnlyList<GameSearchHit>? searchHits = null, Action<string>? onTrace = null, string? verifiedGameName = null)
     {
         if (readOnly || plan.Actions is null)
+        {
             return plan;
+        }
 
         var games = catalog.Boardgames.Select(item => item.Name).ToHashSet(Names);
         var players = catalog.Players.Select(item => item.Name).ToHashSet(Names);
@@ -109,7 +131,10 @@ internal static partial class PlanSafety
                         && candidate.Players.Any(player => Names.Equals(CanonicalPlayer(player.Name, catalog.SelfPlayerName), CanonicalPlayer(action.Name, catalog.SelfPlayerName))));
                     if (!isParticipant && !Regex.IsMatch(command,
                             @"\b(?:voeg|registreer|maak)\b[^.;\r\n]*\bspeler\b", RegexOptions.IgnoreCase))
+                    {
                         throw new ClarificationNeededException($"Wil je {action.Name} als speler toevoegen?");
+                    }
+
                     AddPlayer(action.Name, command, players, prepared, catalog.SelfPlayerName, isParticipant);
                     break;
 
@@ -125,7 +150,10 @@ internal static partial class PlanSafety
 
                 case "add_to_collection":
                     if (!Regex.IsMatch(command, @"\b(?:voeg|toevoegen|zet)\b", RegexOptions.IgnoreCase))
+                    {
                         throw new ClarificationNeededException("Wil je dit bordspel aan je collectie toevoegen?");
+                    }
+
                     prepared.Add(action);
                     break;
 

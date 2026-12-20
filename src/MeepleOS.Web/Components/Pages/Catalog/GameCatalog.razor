@@ -1,0 +1,47 @@
+@namespace MeepleOS.Web.Components.Pages
+@page "/catalog"
+@inject BoardgameCatalogService CatalogService
+@inject BoardgameService GameService
+<PageTitle>Spelcatalogus · MeepleOS</PageTitle>
+<header class="catalog-heading"><div><h1>Spelcatalogus</h1><p>Ontdek bordspellen en voeg je favorieten toe aan je collectie.</p></div></header>
+<nav class="collection-kind-tabs" aria-label="Bordspellen en catalogus">
+    <a href="/games">Bordspellen</a>
+    <a href="/expansions">Uitbreidingen</a>
+    <a class="selected collection-catalog-link" aria-current="page" href="/catalog">Spelcatalogus</a>
+</nav>
+<div class="catalog-toolbar catalog-toolbar-games">
+    <label>Zoeken <input type="search" @bind="search" @bind:event="oninput" @bind:after="SearchChanged" placeholder="Naam van bordspel" /></label>
+    <label>Spelers <input type="number" min="1" @bind="players" @bind:after="FiltersChanged" /></label>
+    <label>Max. minuten <input type="number" min="1" @bind="minutes" @bind:after="FiltersChanged" /></label>
+    <label>Mijn collectie <select @bind="collectionFilter" @bind:after="FiltersChanged"><option value="all">Alle spellen</option><option value="owned">Al in mijn collectie</option><option value="missing">Nog niet in mijn collectie</option></select></label>
+</div>
+@if (message is not null || error is not null)
+{
+    <div class="catalog-feedback" aria-live="polite">
+        @if (message is not null) { <span class="notice">@message</span> }
+        @if (error is not null) { <span class="error" role="alert">@error</span> }
+    </div>
+}
+<p role="status">@pageData.TotalCount spellen</p>
+<div class="catalog-grid">
+    @foreach (var game in pageData.Items)
+    {
+        <article class="card catalog-card" @key="game.Id">
+            <div class="catalog-cover"><BoardgameCover BoardGameId="@game.Id" HasPhoto="@game.HasPhoto" /></div>
+            <div class="catalog-card-body">
+                <h2>@game.Name</h2>
+                <p class="catalog-facts">@game.MinPlayers–@(game.MaxPlayers?.ToString() ?? "∞") spelers · circa @game.EstimatedMinutes min.</p>
+                @if (!string.IsNullOrWhiteSpace(game.Description)) { <p>@game.Description</p> }
+                <div class="catalog-card-action">
+                    <span class="catalog-ownership @(game.IsOwned ? "is-owned" : "")">@(game.IsOwned ? "In mijn collectie" : "Nog niet toegevoegd")</span>
+                    <button type="button" class="catalog-action-button @(game.IsOwned ? "is-owned" : "")" disabled="@busy" aria-label="@(game.IsOwned ? $"{game.Name} uit mijn collectie halen" : $"{game.Name} toevoegen aan mijn collectie")" @onclick="() => ToggleCollection(game.Id, game.IsOwned)"><span class="catalog-action-icon" aria-hidden="true">@(game.IsOwned ? "−" : "+")</span><span>@(game.IsOwned ? "Uit collectie halen" : "Toevoegen")</span></button>
+                </div>
+            </div>
+        </article>
+    }
+</div>
+@if (pageData.Items.Count == 0) { <p class="empty">Geen spellen gevonden.</p> }
+@if (PageCount > 1)
+{
+    <nav class="catalog-pagination" aria-label="Cataloguspagina's"><button class="secondary" disabled="@(page == 1)" @onclick="() => ChangePage(page - 1)">Vorige</button><span>Pagina @(page) van @PageCount</span><button class="secondary" disabled="@(page == PageCount)" @onclick="() => ChangePage(page + 1)">Volgende</button></nav>
+}

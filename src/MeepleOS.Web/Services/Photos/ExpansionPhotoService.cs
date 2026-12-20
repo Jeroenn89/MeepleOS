@@ -21,8 +21,11 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
         var query = db.GameExpansions.AsNoTracking().AsQueryable();
         var term = search?.Trim();
         if (!string.IsNullOrWhiteSpace(term))
+        {
             query = query.Where(x => EF.Functions.Like(x.Name, $"%{term}%") ||
                 EF.Functions.Like(x.BoardGame.Name, $"%{term}%"));
+        }
+
         query = filter switch
         {
             "missing" => query.Where(x => x.Photo == null || x.PhotoContentType == null),
@@ -46,7 +49,11 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
              db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.BoardGameId)))
             .Select(x => x.Id).ToListAsync()).ToHashSet();
         foreach (var id in await db.AccountExpansionPhotos.AsNoTracking()
-            .Where(x => x.AccountId == accountId).Select(x => x.ExpansionId).ToListAsync()) ids.Add(id);
+            .Where(x => x.AccountId == accountId).Select(x => x.ExpansionId).ToListAsync())
+        {
+            ids.Add(id);
+        }
+
         return ids;
     }
 
@@ -69,15 +76,21 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
         if (!await db.GameExpansions.AnyAsync(x => x.Id == expansionId &&
             (db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.BoardGameId) ||
              db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.BoardGameId))))
+        {
             throw new InvalidOperationException("Deze uitbreiding is niet beschikbaar voor jouw account.");
+        }
+
         var row = await db.AccountExpansionPhotos.SingleOrDefaultAsync(x =>
             x.AccountId == accountId && x.ExpansionId == expansionId);
         if (row is null)
         {
             row = new AccountExpansionPhoto
             {
-                AccountId = accountId, ExpansionId = expansionId,
-                Photo = [], PhotoContentType = type, PhotoVersion = ""
+                AccountId = accountId,
+                ExpansionId = expansionId,
+                Photo = [],
+                PhotoContentType = type,
+                PhotoVersion = ""
             };
             db.AccountExpansionPhotos.Add(row);
         }
@@ -154,7 +167,10 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
     private static string ValidatePhoto(byte[] bytes)
     {
         if (bytes.Length is 0 or > BoardgamePhotoService.MaxStoredBytes)
+        {
             throw new ArgumentException("Kies een afbeelding van maximaal 2 MB.");
+        }
+
         return BoardgamePhotoService.DetectContentType(bytes)
             ?? throw new ArgumentException("Kies een PNG-, JPEG- of WebP-afbeelding.");
     }
@@ -163,6 +179,8 @@ public sealed class ExpansionPhotoService(IDbContextFactory<MeepleDbContext> fac
     {
         if (bytes.Length is 0 or > BoardgamePhotoService.MaxStoredBytes ||
             BoardgamePhotoService.DetectContentType(bytes) != "image/png")
+        {
             throw new ArgumentException("De bewerkte afbeelding moet een PNG van maximaal 2 MB zijn.");
+        }
     }
 }

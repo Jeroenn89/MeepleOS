@@ -111,7 +111,10 @@ Console.WriteLine("Chatcontext: nieuwe opdracht, twee vervolgantwoorden, zoekfou
 static ActionPlan AddGame(string name) => new() { Kind = "add_boardgame", Name = name };
 static void Check(bool condition, string label)
 {
-    if (!condition) throw new Exception($"Test mislukt: {label}");
+    if (!condition)
+    {
+        throw new Exception($"Test mislukt: {label}");
+    }
 }
 
 sealed class FakeGemini(params Plan[] plans) : IPlanner
@@ -131,7 +134,11 @@ sealed class FakeTavily(bool throwError = false) : IGameSearch
     public Task<IReadOnlyList<GameSearchHit>> SearchAsync(string game, CancellationToken ct = default)
     {
         Games.Add(game);
-        if (throwError) throw new GameSearchUnavailableException("Zoeken mislukt.");
+        if (throwError)
+        {
+            throw new GameSearchUnavailableException("Zoeken mislukt.");
+        }
+
         return Task.FromResult<IReadOnlyList<GameSearchHit>>([]);
     }
 }

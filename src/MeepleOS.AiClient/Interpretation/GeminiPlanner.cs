@@ -11,7 +11,11 @@ public sealed class GeminiPlanner(HttpClient http, string apiKey, bool readOnly 
 
     public async Task<Plan> PlanAsync(string command, Catalog catalog, DateOnly today, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(apiKey)) throw new InvalidOperationException("GEMINI_API_KEY ontbreekt. Stel de omgevingsvariabele in.");
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            throw new InvalidOperationException("GEMINI_API_KEY ontbreekt. Stel de omgevingsvariabele in.");
+        }
+
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(60));
         var requestCt = budget.Token;
@@ -43,30 +47,67 @@ public sealed class GeminiPlanner(HttpClient http, string apiKey, bool readOnly 
             ledger?.Reserve();
             RequestCount++;
             HttpResponseMessage response;
-            try { response = await http.SendAsync(request, requestCt); }
-            catch (HttpRequestException ex) { throw new InvalidOperationException("Gemini is niet bereikbaar. Probeer het later opnieuw.", ex); }
-            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested) { throw new InvalidOperationException("Gemini reageerde niet binnen de wachttijd. Probeer het later opnieuw.", ex); }
+            try
+            {
+                response = await http.SendAsync(request, requestCt);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new InvalidOperationException("Gemini is niet bereikbaar. Probeer het later opnieuw.", ex);
+            }
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                throw new InvalidOperationException("Gemini reageerde niet binnen de wachttijd. Probeer het later opnieuw.", ex);
+            }
             using (response)
             {
-            if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
-            {
-                if (attempt == 2) throw new InvalidOperationException("Gemini is tijdelijk niet beschikbaar (HTTP 503). Probeer het later opnieuw.");
-                try { await Task.Delay(TimeSpan.FromMilliseconds(200 * (1 << attempt)), requestCt); }
-                catch (OperationCanceledException ex) when (!ct.IsCancellationRequested) { throw new InvalidOperationException("Gemini reageerde niet binnen de wachttijd. Probeer het later opnieuw.", ex); }
-                continue;
-            }
-            if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new InvalidOperationException("Gemini API-limiet bereikt (HTTP 429). Probeer later opnieuw; er is niets geschreven.");
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new InvalidOperationException("Gemini weigerde de API-sleutel of toegang (HTTP 401/403). Controleer GEMINI_API_KEY.");
-            if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"Gemini gaf HTTP {(int)response.StatusCode}. Er is niets geschreven.");
-            JsonDocument result;
-            try { result = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(requestCt), cancellationToken: requestCt); }
-            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested) { throw new InvalidOperationException("Gemini reageerde niet binnen de wachttijd. Probeer het later opnieuw.", ex); }
-            using (result)
-            {
-            var text = result.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
-            return JsonSerializer.Deserialize<Plan>(text!, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                ?? throw new InvalidOperationException("Gemini gaf geen uitvoeringsplan.");
-            }
+                if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
+                {
+                    if (attempt == 2)
+                    {
+                        throw new InvalidOperationException("Gemini is tijdelijk niet beschikbaar (HTTP 503). Probeer het later opnieuw.");
+                    }
+
+                    try
+                    {
+                        await Task.Delay(TimeSpan.FromMilliseconds(200 * (1 << attempt)), requestCt);
+                    }
+                    catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+                    {
+                        throw new InvalidOperationException("Gemini reageerde niet binnen de wachttijd. Probeer het later opnieuw.", ex);
+                    }
+                    continue;
+                }
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    throw new InvalidOperationException("Gemini API-limiet bereikt (HTTP 429). Probeer later opnieuw; er is niets geschreven.");
+                }
+
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                {
+                    throw new InvalidOperationException("Gemini weigerde de API-sleutel of toegang (HTTP 401/403). Controleer GEMINI_API_KEY.");
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new InvalidOperationException($"Gemini gaf HTTP {(int)response.StatusCode}. Er is niets geschreven.");
+                }
+
+                JsonDocument result;
+                try
+                {
+                    result = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(requestCt), cancellationToken: requestCt);
+                }
+                catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+                {
+                    throw new InvalidOperationException("Gemini reageerde niet binnen de wachttijd. Probeer het later opnieuw.", ex);
+                }
+                using (result)
+                {
+                    var text = result.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
+                    return JsonSerializer.Deserialize<Plan>(text!, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                        ?? throw new InvalidOperationException("Gemini gaf geen uitvoeringsplan.");
+                }
             }
         }
         throw new InvalidOperationException("Gemini is tijdelijk niet beschikbaar.");

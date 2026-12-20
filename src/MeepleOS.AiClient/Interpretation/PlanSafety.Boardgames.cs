@@ -10,7 +10,10 @@ internal static partial class PlanSafety
         ActionPlan? proposed = null)
     {
         if (!string.IsNullOrWhiteSpace(name) && games.Contains(name))
+        {
             return;
+        }
+
         if (string.IsNullOrWhiteSpace(name) || !BoardgameMention.MatchesCommandName(command, name)
             && !Names.Equals(name, verifiedGameName))
         {
@@ -34,33 +37,68 @@ internal static partial class PlanSafety
                     + (decision.Value is { } value ? $"waarde {value}" : $"waarden {string.Join(", ", decision.Candidates)}") + ".");
             }
             minimum ??= facts.MinPlayers;
-            if (!noMaximum) maximum ??= facts.MaxPlayers;
+            if (!noMaximum)
+            {
+                maximum ??= facts.MaxPlayers;
+            }
+
             minutes ??= facts.EstimatedMinutes;
             if (proposed is not null)
             {
                 if (minimum is null && proposed.MinPlayers is { } min
-                    && GameSearchEvidence.SupportsChosen(searchHits, min, "minimumaantal spelers")) minimum = min;
+                    && GameSearchEvidence.SupportsChosen(searchHits, min, "minimumaantal spelers"))
+                {
+                    minimum = min;
+                }
+
                 if (!noMaximum && maximum is null && proposed.MaxPlayers is { } max
-                    && GameSearchEvidence.SupportsChosen(searchHits, max, "maximumaantal spelers")) maximum = max;
+                    && GameSearchEvidence.SupportsChosen(searchHits, max, "maximumaantal spelers"))
+                {
+                    maximum = max;
+                }
+
                 if (minutes is null && proposed.EstimatedMinutes is { } duration
-                    && GameSearchEvidence.SupportsChosen(searchHits, duration, "speelduur")) minutes = duration;
+                    && GameSearchEvidence.SupportsChosen(searchHits, duration, "speelduur"))
+                {
+                    minutes = duration;
+                }
             }
         }
 
         if (noMaximum && maximum.HasValue)
+        {
             throw new ClarificationNeededException($"Heeft {name} een maximumaantal spelers of geen vast maximum?");
+        }
 
         var missing = new List<string>();
-        if (minimum is null or < 1) missing.Add("minimumaantal spelers");
-        if (!noMaximum && maximum is null) missing.Add("maximumaantal spelers (of geen vast maximum)");
-        if (minutes is null or < 1) missing.Add("speelduur in minuten");
+        if (minimum is null or < 1)
+        {
+            missing.Add("minimumaantal spelers");
+        }
+
+        if (!noMaximum && maximum is null)
+        {
+            missing.Add("maximumaantal spelers (of geen vast maximum)");
+        }
+
+        if (minutes is null or < 1)
+        {
+            missing.Add("speelduur in minuten");
+        }
+
         if (missing.Count > 0)
         {
-            foreach (var fact in missing) onTrace?.Invoke($"Bordspelgegeven afgewezen voor {name}: {fact} ontbreekt na opdracht en broncontrole.");
+            foreach (var fact in missing)
+            {
+                onTrace?.Invoke($"Bordspelgegeven afgewezen voor {name}: {fact} ontbreekt na opdracht en broncontrole.");
+            }
+
             throw new ClarificationNeededException($"Voor {name} ontbreken nog {string.Join(", ", missing)}. Wat zijn die gegevens?");
         }
         if (!noMaximum && maximum < minimum)
+        {
             throw new ClarificationNeededException($"Wat is het juiste maximumaantal spelers voor {name}?");
+        }
 
         prepared.Add(new ActionPlan
         {
@@ -79,11 +117,19 @@ internal static partial class PlanSafety
         List<(string? Game, string Name)> expansions, List<ActionPlan> prepared)
     {
         if (string.IsNullOrWhiteSpace(game) || !games.Contains(game))
+        {
             throw new ClarificationNeededException("Bij welk basisspel hoort de uitbreiding?");
+        }
+
         if (string.IsNullOrWhiteSpace(name) || !Mentioned(command, name))
+        {
             throw new ClarificationNeededException("Welke uitbreiding bedoel je?");
+        }
+
         if (HasExpansion(expansions, game, name))
+        {
             return;
+        }
 
         prepared.Add(new ActionPlan { Kind = "add_expansion", Name = name.Trim(), Boardgame = game });
         expansions.Add((game, name));

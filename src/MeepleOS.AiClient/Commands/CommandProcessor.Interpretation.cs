@@ -14,11 +14,20 @@ public sealed partial class CommandProcessor
         var plannerCommand = knownGame is null ? fullCommand
             : $"{BoardgameMention.CanonicalizeCommand(fullCommand, knownGame)}{Environment.NewLine}Bestaand bordspel uit de catalogus: {knownGame.Name}. Gebruik exact deze naam en vraag niet welk spel bedoeld is.";
         if (commandMatch.Ambiguous.Count > 0)
+        {
             plannerCommand += $"{Environment.NewLine}Mogelijke bestaande spellen: {string.Join(", ", commandMatch.Ambiguous.Select(game => game.Name))}. Kies alleen als de oorspronkelijke opdracht het spel ondubbelzinnig aanwijst.";
+        }
+
         if (PendingQuestion is not null)
+        {
             plannerCommand += $"{Environment.NewLine}Vorige vraag van MeepleOS: {PendingQuestion}{Environment.NewLine}Laatste antwoord van gebruiker: {command}";
+        }
+
         if (PendingChoices.Count > 0)
+        {
             plannerCommand += $"{Environment.NewLine}Aangeboden spelopties: {string.Join("; ", PendingChoices.Select((hit, index) => $"{index + 1}. {hit.Title} (BGG-ID {TavilyGameSearch.BggId(hit)}; {hit.Content[..Math.Min(hit.Content.Length, 180)]})"))}. Kies de bedoelde optie op grond van het laatste antwoord. Als geen optie klopt, zet gameChoice op 'geen'; de client zoekt dan opnieuw.";
+        }
+
         var plan = await planner.PlanAsync(plannerCommand, catalog, today, ct);
         if (knownGame is null && !string.IsNullOrWhiteSpace(plan.AlternativeGameName))
         {
@@ -30,9 +39,14 @@ public sealed partial class CommandProcessor
                 foreach (var action in actions)
                 {
                     if (action.Kind == "add_boardgame" && BoardgameMention.MatchesCommandName(fullCommand, action.Name ?? ""))
+                    {
                         action.Name = existing.Name;
+                    }
+
                     if (action.Kind == "record_session" && BoardgameMention.MatchesCommandName(fullCommand, action.Boardgame ?? ""))
+                    {
                         action.Boardgame = existing.Name;
+                    }
                 }
                 knownGame = existing;
                 onTrace?.Invoke($"Alternatieve titel staat al in de collectie: {existing.Name}.");
@@ -44,20 +58,29 @@ public sealed partial class CommandProcessor
         {
             var byTitle = PendingChoices.Where(hit =>
                 GameTitleMatcher.PageTitle(hit.Title).Equals(plan.GameChoice, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (byTitle.Length == 1) chosenHit = byTitle[0];
+            if (byTitle.Length == 1)
+            {
+                chosenHit = byTitle[0];
+            }
         }
         if (chosenHit is null && plan.GameChoice is null && PendingChoices.Count > 0)
         {
             var ordinal = Regex.Match(command, @"\b(?:de\s+)?(?<n>eerste|tweede|derde|vierde)\b", RegexOptions.IgnoreCase);
             var index = ordinal.Success ? ordinal.Groups["n"].Value.ToLowerInvariant() switch
-                { "eerste" => 0, "tweede" => 1, "derde" => 2, "vierde" => 3, _ => -1 } : -1;
-            if (index >= 0 && index < PendingChoices.Count) chosenHit = PendingChoices[index];
+            { "eerste" => 0, "tweede" => 1, "derde" => 2, "vierde" => 3, _ => -1 } : -1;
+            if (index >= 0 && index < PendingChoices.Count)
+            {
+                chosenHit = PendingChoices[index];
+            }
         }
         var rejectedChoices = PendingQuestion is not null
             && plan.GameChoice?.Equals("geen", StringComparison.OrdinalIgnoreCase) == true;
         if (rejectedChoices)
+        {
             RejectedBggIds = RejectedBggIds.Concat(PendingChoices.Select(TavilyGameSearch.BggId)
                 .Where(id => id.HasValue).Select(id => id!.Value)).Distinct().ToArray();
+        }
+
         if (knownGame is null)
         {
             var plannedName = (plan.Actions ?? []).Select(action => action.Kind switch
@@ -76,10 +99,16 @@ public sealed partial class CommandProcessor
                     && (plannedMatch.Game is null || !Regex.IsMatch(fullCommand,
                         $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(plannedMatch.Game.Name)}(?![\p{{L}}\p{{N}}])",
                         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
+                {
                     throw new ClarificationNeededException($"Welk bordspel bedoel je: {string.Join(" of ", commandMatch.Ambiguous.Select(game => game.Name))}?");
+                }
+
                 if (plannedMatch.Game is not null && !answeringGameQuestion
                     && !BoardgameMention.MatchesCommandName(fullCommand, plannedName))
+                {
                     throw new ClarificationNeededException("Welk bordspel bedoel je?");
+                }
+
                 knownGame = plannedMatch.Game;
             }
         }
@@ -91,7 +120,10 @@ public sealed partial class CommandProcessor
                 catalog, today, ct);
         }
         if (knownGame is not null && plan.Actions is not null)
+        {
             BoardgameMention.ResolvePlanReferences(plan, knownGame);
+        }
+
         return (plan, plannerCommand, chosenHit, rejectedChoices);
     }
 }

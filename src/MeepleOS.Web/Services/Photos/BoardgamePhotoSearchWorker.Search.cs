@@ -22,7 +22,10 @@ public sealed partial class BoardgamePhotoSearchWorker
     private static string ExpansionTerm(string boardGameName, string expansionName)
     {
         if (!expansionName.StartsWith(boardGameName, StringComparison.OrdinalIgnoreCase))
+        {
             return expansionName;
+        }
+
         var remainder = expansionName[boardGameName.Length..].TrimStart(' ', ':', '-', '–', '—');
         return remainder.Length > 0 ? remainder : expansionName;
     }
@@ -47,7 +50,10 @@ public sealed partial class BoardgamePhotoSearchWorker
             Environment.GetEnvironmentVariable("TAVILY_API_KEY"));
         using var response = await clients.CreateClient().SendAsync(request, ct);
         if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired)
+        {
             throw new PhotoSearchLimitException(response.StatusCode == HttpStatusCode.PaymentRequired);
+        }
+
         response.EnsureSuccessStatusCode();
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var candidates = new List<PhotoCandidate>();
@@ -59,16 +65,25 @@ public sealed partial class BoardgamePhotoSearchWorker
                     || !MatchesTitle(title.GetString() ?? "", target.PrimaryName)
                     || (target.ParentName is not null && !MatchesTitle(title.GetString() ?? "", target.ParentName))
                     || !result.TryGetProperty("url", out var source)
-                    || !IsAllowedSource(source.GetString())) continue;
+                    || !IsAllowedSource(source.GetString()))
+                {
+                    continue;
+                }
+
                 if (result.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array)
+                {
                     AddImages(images, source.GetString()!, target.PrimaryName, null, candidates);
+                }
             }
         }
         // Top-level images can add alternatives when page-linked images are poor.
         // Without a source page, their own metadata must identify the game and box.
         if (json.RootElement.TryGetProperty("images", out var topLevelImages)
             && topLevelImages.ValueKind == JsonValueKind.Array)
+        {
             AddImages(topLevelImages, null, target.PrimaryName, target.ParentName, candidates);
+        }
+
         return candidates.DistinctBy(x => x.ImageUrl).Take(30).ToList();
     }
 
@@ -81,14 +96,30 @@ public sealed partial class BoardgamePhotoSearchWorker
             var url = image.ValueKind == JsonValueKind.String ? image.GetString()
                 : image.ValueKind == JsonValueKind.Object && image.TryGetProperty("url", out var property)
                     ? property.GetString() : null;
-            if (!IsAllowedImage(url)) continue;
+            if (!IsAllowedImage(url))
+            {
+                continue;
+            }
+
             var description = image.ValueKind == JsonValueKind.Object
                 && image.TryGetProperty("description", out var descriptionProperty)
                 && descriptionProperty.ValueKind == JsonValueKind.String
                     ? descriptionProperty.GetString() : null;
-            if (!BoardgameCoverCandidateFilter.MatchesBoxDescription(gameName, url!, description)) continue;
-            if (parentName is not null && !BoardgameCoverCandidateFilter.MatchesBoxDescription(parentName, url!, description)) continue;
-            if (sourceUrl is null && !BoardgameCoverCandidateFilter.HasBoxClue(url!, description)) continue;
+            if (!BoardgameCoverCandidateFilter.MatchesBoxDescription(gameName, url!, description))
+            {
+                continue;
+            }
+
+            if (parentName is not null && !BoardgameCoverCandidateFilter.MatchesBoxDescription(parentName, url!, description))
+            {
+                continue;
+            }
+
+            if (sourceUrl is null && !BoardgameCoverCandidateFilter.HasBoxClue(url!, description))
+            {
+                continue;
+            }
+
             var path = Uri.UnescapeDataString(new Uri(url!).AbsolutePath).ToLowerInvariant();
             var score = path.Contains("cover") || path.Contains("doos") || path.Contains("box") ? 2 : 1;
             ranked.Add((url!, description, score));

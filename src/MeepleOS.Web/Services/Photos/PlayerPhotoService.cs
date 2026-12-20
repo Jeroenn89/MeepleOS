@@ -41,8 +41,11 @@ public sealed class PlayerPhotoService(IDbContextFactory<MeepleDbContext> dbFact
     public async Task SetAsync(int playerId, byte[] bytes)
     {
         if (bytes.Length is 0 or > MaxPhotoBytes)
+        {
             throw new ArgumentException("Kies een afbeelding van maximaal 2 MB.");
-        var contentType = DetectContentType(bytes)
+        }
+
+        var contentType = BoardgamePhotoService.DetectContentType(bytes)
             ?? throw new ArgumentException("Kies een PNG-, JPEG- of WebP-afbeelding.");
 
         var accountId = await account.GetAccountIdAsync();
@@ -72,14 +75,4 @@ public sealed class PlayerPhotoService(IDbContextFactory<MeepleDbContext> dbFact
     private static string ToDataUrl(byte[] bytes, string contentType) =>
         $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
 
-    private static string? DetectContentType(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.Length >= 8 && bytes[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
-            return "image/png";
-        if (bytes.Length >= 3 && bytes[..3].SequenceEqual(new byte[] { 255, 216, 255 }))
-            return "image/jpeg";
-        if (bytes.Length >= 12 && bytes[..4].SequenceEqual("RIFF"u8) && bytes[8..12].SequenceEqual("WEBP"u8))
-            return "image/webp";
-        return null;
-    }
 }

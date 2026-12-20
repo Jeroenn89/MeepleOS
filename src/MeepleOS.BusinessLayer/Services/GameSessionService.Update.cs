@@ -8,12 +8,17 @@ public sealed partial class GameSessionService
     public async Task<GameSessionResult> UpdateAsync(int id, JsonElement changes)
     {
         if (id < 1)
+        {
             throw new ArgumentException("Geef een geldig potje-ID op.", nameof(id));
+        }
+
         var current = await sessions.GetByIdAsync(id)
             ?? throw new ArgumentException("Het potje bestaat niet.", nameof(id));
 
         if (changes.ValueKind != JsonValueKind.Object)
+        {
             throw new ArgumentException("Geef wijzigingen als object op.", nameof(changes));
+        }
 
         var boardGameId = current.BoardGameId;
         var playedAt = current.PlayedAt;
@@ -26,10 +31,14 @@ public sealed partial class GameSessionService
         var hasExpansions = changes.TryGetProperty("expansionIds", out _);
         if (hasExpansions && (changes.TryGetProperty("expansionIdsToAdd", out _) ||
             changes.TryGetProperty("expansionIdsToRemove", out _)))
+        {
             throw new ArgumentException("Gebruik expansionIds of expansionIdsToAdd/expansionIdsToRemove.", nameof(changes));
+        }
 
         if (hasPlayers && hasPlayerChanges)
+        {
             throw new ArgumentException("Gebruik players of playerChanges, niet allebei.", nameof(changes));
+        }
 
         foreach (var property in changes.EnumerateObject())
         {
@@ -39,35 +48,22 @@ public sealed partial class GameSessionService
                     boardGameId = ReadInt(property.Value, property.Name);
                     break;
                 case "playedAt":
-                    if (property.Value.ValueKind != JsonValueKind.String ||
-                        !DateOnly.TryParseExact(property.Value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                            DateTimeStyles.None, out playedAt))
-                        throw new ArgumentException("Geef een speeldatum als YYYY-MM-DD op.", nameof(changes));
+                    playedAt = ReadPlayedAt(property.Value);
                     break;
 
                 case "notes":
-                    notes = property.Value.ValueKind == JsonValueKind.Null ? null
-                        : property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString()
-                        : throw new ArgumentException("Opmerkingen moeten tekst of null zijn.", nameof(changes));
+                    notes = ReadNotes(property.Value);
                     break;
 
                 case "players":
-                    if (property.Value.ValueKind != JsonValueKind.Array)
-                        throw new ArgumentException("Geef deelnemers als lijst op.", nameof(changes));
-                    try
-                    {
-                        players = JsonSerializer.Deserialize<List<SessionPlayerInput>>(property.Value.GetRawText(),
-                            new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
-                    }
-                    catch (JsonException ex)
-                    {
-                        throw new ArgumentException("De deelnemerslijst is ongeldig.", nameof(changes), ex);
-                    }
+                    players = ReadPlayers(property.Value);
                     break;
 
                 case "winnerPlayerIds":
                     if (property.Value.ValueKind != JsonValueKind.Array)
+                    {
                         throw new ArgumentException("Geef winnaars als lijst op.", nameof(changes));
+                    }
                     winners = property.Value.EnumerateArray().Select(x => ReadInt(x, "winnerPlayerIds")).ToList();
                     break;
 
@@ -79,7 +75,9 @@ public sealed partial class GameSessionService
                     foreach (var expansionId in ReadIds(property.Value, "expansionIdsToAdd"))
                     {
                         if (expansionIds.Contains(expansionId))
+                        {
                             throw new ArgumentException("De uitbreiding is al aan dit potje gekoppeld.", nameof(changes));
+                        }
                         expansionIds.Add(expansionId);
                     }
                     break;
@@ -88,40 +86,14 @@ public sealed partial class GameSessionService
                     foreach (var expansionId in ReadIds(property.Value, "expansionIdsToRemove"))
                     {
                         if (!expansionIds.Remove(expansionId))
+                        {
                             throw new ArgumentException("De uitbreiding is niet aan dit potje gekoppeld.", nameof(changes));
+                        }
                     }
                     break;
 
                 case "playerChanges":
-                    if (property.Value.ValueKind != JsonValueKind.Array)
-                        throw new ArgumentException("Geef spelerwijzigingen als lijst op.", nameof(changes));
-                    var changedIds = new HashSet<int>();
-                    foreach (var change in property.Value.EnumerateArray())
-                    {
-                        if (change.ValueKind != JsonValueKind.Object || !change.TryGetProperty("playerId", out var playerIdValue))
-                            throw new ArgumentException("Elke spelerwijziging vereist een playerId.", nameof(changes));
-
-                        var playerId = ReadInt(playerIdValue, "playerId");
-                        if (!changedIds.Add(playerId))
-                            throw new ArgumentException("Een deelnemer mag maar eenmaal worden gewijzigd.", nameof(changes));
-                        var index = players.FindIndex(x => x.PlayerId == playerId);
-                        if (index < 0)
-                            throw new ArgumentException("De gewijzigde speler neemt niet deel aan dit potje.", nameof(changes));
-                        var score = players[index].Score;
-                        var position = players[index].Position;
-
-                        foreach (var field in change.EnumerateObject())
-                        {
-                            if (field.Name == "score")
-                                score = ReadNullableInt(field.Value, "score");
-                            else if (field.Name == "position")
-                                position = ReadNullableInt(field.Value, "position");
-                            else if (field.Name != "playerId")
-                                throw new ArgumentException($"Onbekend spelerveld: {field.Name}.", nameof(changes));
-                        }
-
-                        players[index] = new(playerId, score, position);
-                    }
+                    ApplyPlayerChanges(property.Value, players);
                     break;
                 default:
                     throw new ArgumentException($"Onbekend wijzigingsveld: {property.Name}.", nameof(changes));
@@ -135,4 +107,93 @@ public sealed partial class GameSessionService
             ?? throw new ArgumentException("Het potje bestaat niet meer.", nameof(id));
     }
 
+    private static DateOnly ReadPlayedAt(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.String ||
+            !DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var playedAt))
+        {
+            throw new ArgumentException("Geef een speeldatum als YYYY-MM-DD op.", "changes");
+        }
+
+        return playedAt;
+    }
+
+    private static string? ReadNotes(JsonElement value)
+    {
+        return value.ValueKind switch
+        {
+            JsonValueKind.Null => null,
+            JsonValueKind.String => value.GetString(),
+            _ => throw new ArgumentException("Opmerkingen moeten tekst of null zijn.", "changes")
+        };
+    }
+
+    private static List<SessionPlayerInput> ReadPlayers(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            throw new ArgumentException("Geef deelnemers als lijst op.", "changes");
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<SessionPlayerInput>>(value.GetRawText(),
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+        }
+        catch (JsonException ex)
+        {
+            throw new ArgumentException("De deelnemerslijst is ongeldig.", "changes", ex);
+        }
+    }
+
+    private static void ApplyPlayerChanges(JsonElement value, List<SessionPlayerInput> players)
+    {
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            throw new ArgumentException("Geef spelerwijzigingen als lijst op.", "changes");
+        }
+
+        var changedIds = new HashSet<int>();
+        foreach (var change in value.EnumerateArray())
+        {
+            if (change.ValueKind != JsonValueKind.Object || !change.TryGetProperty("playerId", out var playerIdValue))
+            {
+                throw new ArgumentException("Elke spelerwijziging vereist een playerId.", "changes");
+            }
+
+            var playerId = ReadInt(playerIdValue, "playerId");
+            if (!changedIds.Add(playerId))
+            {
+                throw new ArgumentException("Een deelnemer mag maar eenmaal worden gewijzigd.", "changes");
+            }
+
+            var index = players.FindIndex(player => player.PlayerId == playerId);
+            if (index < 0)
+            {
+                throw new ArgumentException("De gewijzigde speler neemt niet deel aan dit potje.", "changes");
+            }
+
+            var score = players[index].Score;
+            var position = players[index].Position;
+            foreach (var field in change.EnumerateObject())
+            {
+                switch (field.Name)
+                {
+                    case "score":
+                        score = ReadNullableInt(field.Value, "score");
+                        break;
+                    case "position":
+                        position = ReadNullableInt(field.Value, "position");
+                        break;
+                    case "playerId":
+                        break;
+                    default:
+                        throw new ArgumentException($"Onbekend spelerveld: {field.Name}.", "changes");
+                }
+            }
+
+            players[index] = new SessionPlayerInput(playerId, score, position);
+        }
+    }
 }

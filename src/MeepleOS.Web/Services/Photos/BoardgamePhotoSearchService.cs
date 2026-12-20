@@ -31,7 +31,8 @@ public sealed class BoardgamePhotoSearchService(
             {
                 db.BoardgamePhotoSearches.Add(new BoardgamePhotoSearch
                 {
-                    AccountId = accountId, BoardGameId = game.Id
+                    AccountId = accountId,
+                    BoardGameId = game.Id
                 });
                 queued++;
             }
@@ -69,9 +70,15 @@ public sealed class BoardgamePhotoSearchService(
         return available.Select(game =>
         {
             if (photoIds.Contains(game.Id))
+            {
                 return new PhotoSearchItem(game.Id, game.Name, "with-photo", [], null);
+            }
+
             if (!byRow.TryGetValue(game.Id, out var row))
+            {
                 return new PhotoSearchItem(game.Id, game.Name, "not-queued", [], null);
+            }
+
             var status = row.Status switch
             {
                 "applied" or "removed" => "not-queued",
@@ -95,7 +102,10 @@ public sealed class BoardgamePhotoSearchService(
             x.Id == candidateId && x.AccountId == accountId && x.BoardGameId == boardGameId)
             ?? throw new InvalidOperationException("Deze afbeelding hoort niet bij het voorstel.");
         if ((await defaults.GetDefaultPhotoIdsAsync()).Contains(boardGameId))
+        {
             throw new InvalidOperationException("Dit spel heeft inmiddels een afbeelding.");
+        }
+
         try
         {
             await defaults.SetAsync(boardGameId, candidate.Image);

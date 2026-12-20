@@ -1,0 +1,114 @@
+@namespace MeepleOS.Web.Components.Pages
+@page "/admin/photos/search"
+@page "/admin/expansion-photos/search"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@implements IAsyncDisposable
+@inject BoardgamePhotoSearchService Search
+@inject BoardgameDefaultPhotoService Defaults
+@inject ExpansionPhotoSearchService ExpansionSearch
+@inject NavigationManager Navigation
+
+<PageTitle>@(isExpansion ? "Uitbreidingsfoto's" : "Bordspelfoto's") zoeken · MeepleOS</PageTitle>
+<a class="profile-back" href="@(isExpansion ? "/admin/expansion-photos" : "/admin/photos")">← @(isExpansion ? "Uitbreidingsfoto's" : "Bordspelfoto's")</a>
+<div class="photo-search-heading">
+    <div>
+        <h1>@(isExpansion ? "Uitbreidingsfoto's zoeken" : "Standaardafbeeldingen zoeken")</h1>
+        <p>@(isExpansion
+            ? "Zoek naar ontbrekende standaardafbeeldingen van uitbreidingen. De zoekopdracht gebruikt zowel het bordspel als de uitbreiding."
+            : "Zoek naar ontbrekende omslagen in de volledige spelcatalogus. Bekijk eerst de bestaande foto's van spelers bij Bordspelfoto's.")</p>
+    </div>
+    <button type="button" class="button" @onclick="Queue" disabled="@(busy || !hasSearchKey)">Zoek ontbrekende afbeeldingen</button>
+</div>
+@if (!hasSearchKey)
+{
+    <p class="notice" role="status">Stel TAVILY_API_KEY in op de server om afbeeldingen te zoeken.</p>
+}
+@if (message is not null) { <p class="@(isError ? "error" : "notice")" role="status">@message</p> }
+@if (items.Count > 0)
+{
+    var withPhoto = items.Count(x => x.Status == "with-photo");
+    var missingPhoto = items.Count - withPhoto;
+    <div class="photo-search-summary" role="status">
+        <span>@items.Count @(isExpansion ? "uitbreidingen" : "spellen")</span>
+        <span>@withPhoto met standaardafbeelding</span>
+        <span>@missingPhoto zonder standaardafbeelding</span>
+        <span>@items.Count(x => x.Status == "pending") in wachtrij</span>
+        <span>@items.Count(x => x.Status == "suggested") te beoordelen</span>
+        <span>@items.Count(x => x.Status is "no-match" or "error") zonder voorstel</span>
+        @if (items.Any(x => x.Status == "dismissed")) { <span>@items.Count(x => x.Status == "dismissed") overgeslagen</span> }
+        @if (items.Any(x => x.Status == "not-queued")) { <span>@items.Count(x => x.Status == "not-queued") nog niet gezocht</span> }
+    </div>
+    @if (missingPhoto > 0)
+    {
+        <details class="photo-search-unmatched">
+            <summary>Welke @missingPhoto @(isExpansion ? "uitbreidingen" : "spellen") missen een standaardafbeelding?</summary>
+            <ul>
+                @foreach (var item in items.Where(x => x.Status != "with-photo"))
+                {
+                    <li>@item.Name — @(item.Status switch
+                        {
+                            "pending" => "In wachtrij",
+                            "suggested" => "Voorstel beschikbaar",
+                            "no-match" or "error" => "Geen voorstel",
+                            "dismissed" => "Overgeslagen",
+                            _ => "Nog niet gezocht"
+                        })</li>
+                }
+            </ul>
+        </details>
+    }
+    @if (items.Any(x => x.Status == "pending"))
+    {
+        <p class="intro">De taak loopt op de achtergrond. Je kunt deze pagina sluiten; het zoeken gaat verder zolang MeepleOS draait. Als Tavily een limiet meldt, pauzeert de taak tijdelijk.</p>
+    }
+    <div class="photo-suggestion-list">
+        @foreach (var item in items.Where(x => !isExpansion && x.Status != "with-photo" && localSources.Any(source => source.BoardGameId == x.TargetId)))
+        {
+            <section class="card photo-suggestion" @key="(item.TargetId, true)">
+                <div class="photo-suggestion-title"><h2>@item.Name</h2><span>Bestaande foto's van spelers</span></div>
+                <div class="photo-suggestion-options">
+                    @foreach (var source in localSources.Where(source => source.BoardGameId == item.TargetId))
+                    {
+                        <div class="photo-suggestion-option">
+                            <div class="photo-suggestion-preview"><img src="/admin/photos/source/@item.TargetId/@source.AccountId" alt="Foto van @source.AccountName voor @item.Name" loading="lazy" /></div>
+                            <span>@source.AccountName</span>
+                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => UseLocal(item.TargetId, source.AccountId)">Als standaard gebruiken</button>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+        @foreach (var item in items.Where(x => x.Status == "suggested"))
+        {
+            <section class="card photo-suggestion" @key="item.TargetId">
+                <div class="photo-suggestion-title">
+                    <h2>@item.Name</h2>
+                    <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Dismiss(item.TargetId)">Overslaan</button>
+                </div>
+                <div class="photo-suggestion-options">
+                    @foreach (var candidate in item.Candidates)
+                    {
+                        <div class="photo-suggestion-option">
+                            <div class="photo-suggestion-preview"><img src="@(isExpansion ? $"/expansions/photos/preview/{candidate.Id}" : $"/games/photos/preview/{candidate.Id}")" alt="Mogelijke omslag voor @item.Name" loading="lazy" /></div>
+                            <a href="@candidate.SourceUrl" target="_blank" rel="noopener noreferrer">Bekijk bron</a>
+                            <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Apply(item.TargetId, candidate.Id)">Gebruik deze</button>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+    @if (items.Any(x => x.Status is "no-match" or "error" or "dismissed"))
+    {
+        <details class="photo-search-unmatched">
+            <summary>@(isExpansion ? "Uitbreidingen" : "Spellen") zonder voorstel of overgeslagen (@items.Count(x => x.Status is "no-match" or "error" or "dismissed"))</summary>
+            <ul>
+                @foreach (var item in items.Where(x => x.Status is "no-match" or "error" or "dismissed"))
+                {
+                    <li>@item.Name — @(item.Error ?? "Geen passende afbeelding gevonden")</li>
+                }
+            </ul>
+            <button type="button" class="game-photo-action" disabled="@(busy || !hasSearchKey)" @onclick="RetryUnmatched">Opnieuw zoeken</button>
+        </details>
+    }
+}

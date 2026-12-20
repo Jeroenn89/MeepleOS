@@ -38,7 +38,11 @@ public partial class PlayLineChart : IAsyncDisposable
 
     protected override void OnParametersSet()
     {
-        if (Points.Count == 0) return;
+        if (Points.Count == 0)
+        {
+            return;
+        }
+
         if (!initialized)
         {
             from = MinDate;
@@ -49,20 +53,31 @@ public partial class PlayLineChart : IAsyncDisposable
         {
             from = from < MinDate ? MinDate : from;
             to = to > MaxDate ? MaxDate : to;
-            if (from > to) from = to;
+            if (from > to)
+            {
+                from = to;
+            }
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!EraseOnScroll || Points.Count == 0 || scrollModule is not null) return;
+        if (!EraseOnScroll || Points.Count == 0 || scrollModule is not null)
+        {
+            return;
+        }
+
         scrollModule = await JS.InvokeAsync<IJSObjectReference>("import", "./chart-erase.js");
         await scrollModule.InvokeVoidAsync("attach", chartElement);
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (scrollModule is null) return;
+        if (scrollModule is null)
+        {
+            return;
+        }
+
         try
         {
             await scrollModule.InvokeVoidAsync("detach", chartElement);
@@ -137,7 +152,10 @@ public partial class PlayLineChart : IAsyncDisposable
         get
         {
             var peak = VisibleSeries.MaxBy(point => point.Value);
-            if (peak.Value < 2) return null;
+            if (peak.Value < 2)
+            {
+                return null;
+            }
 
             var noteOnLeft = peak.X > 500;
             var noteX = noteOnLeft ? Math.Max(55, peak.X - 160) : Math.Min(800, peak.X + 32);
@@ -191,7 +209,10 @@ public partial class PlayLineChart : IAsyncDisposable
     private static string SketchPath(IEnumerable<(double X, double Y)> points, double wobble, int seed)
     {
         var vertices = points.ToList();
-        if (vertices.Count < 2) return Path(vertices);
+        if (vertices.Count < 2)
+        {
+            return Path(vertices);
+        }
 
         var sketched = new List<(double X, double Y)> { vertices[0] };
         for (var index = 1; index < vertices.Count; index++)

@@ -1,0 +1,152 @@
+@namespace MeepleOS.Web.Components.Pages
+@page "/admin/photos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@using MeepleOS.Web.Services
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@inject BoardgameDefaultPhotoService Defaults
+@inject IJSRuntime Js
+
+<PageTitle>Bordspelfoto's · MeepleOS</PageTitle>
+<div class="admin-photos-page">
+    <a class="profile-back" href="/admin">← Beheerderspagina</a>
+    <header class="admin-photos-header">
+        <div>
+            <h1>Bordspelfoto's</h1>
+            <p>Kies per bordspel de afbeelding die accounts zonder eigen foto te zien krijgen.</p>
+        </div>
+        <a class="button secondary" href="/admin/photos/search">Afbeeldingen zoeken met Tavily</a>
+    </header>
+    <nav class="collection-kind-tabs" aria-label="Fotobeheer">
+        <a class="selected" aria-current="page" href="/admin/photos">Bordspelfoto's</a>
+        <a href="/admin/expansion-photos">Uitbreidingsfoto's</a>
+    </nav>
+
+    <div class="admin-photos-toolbar card">
+        <label>Spel zoeken
+            <input type="search" @bind="query" @bind:event="oninput" @bind:after="SearchChanged" placeholder="Naam van bordspel" />
+        </label>
+        <label>Toon
+            <select @bind="filter" @bind:after="FilterChanged">
+                <option value="all">Alle spellen</option>
+                <option value="sources">Zonder standaard, met spelersfoto</option>
+                <option value="missing">Zonder standaardafbeelding</option>
+                <option value="ready">Met standaardafbeelding</option>
+            </select>
+        </label>
+    </div>
+
+    @if (message is not null) { <p class="@(error ? "error" : "notice")" role="status">@message</p> }
+    <p class="admin-photos-count" role="status">@pageData.TotalCount @(pageData.TotalCount == 1 ? "spel" : "spellen") · pagina @currentPage van @PageCount</p>
+
+    @if (pageData.Items.Count == 0)
+    {
+        <div class="card admin-photos-empty">Geen spellen gevonden. Pas de zoekopdracht of het filter aan.</div>
+    }
+    else
+    {
+        <div class="admin-photos-list">
+            @foreach (var game in pageData.Items)
+            {
+                <section class="card admin-photos-item" @key="game.Id">
+                    <div class="admin-photos-row">
+                        <div class="admin-photos-thumb">
+                            @if (game.HasDefaultPhoto)
+                            {
+                                <img src="/admin/photos/default/@game.Id?v=@imageVersion" alt="" loading="lazy" />
+                            }
+                            else { <span aria-hidden="true">◇</span> }
+                        </div>
+                        <div class="admin-photos-game">
+                            <h2>@game.Name</h2>
+                            <div class="admin-photos-meta">
+                                <span class="admin-photos-status @(game.HasDefaultPhoto ? "is-ready" : "")">@(game.HasDefaultPhoto ? "Standaard ingesteld" : "Geen standaard")</span>
+                                @if (game.AccountPhotoCount > 0) { <span>@game.AccountPhotoCount @(game.AccountPhotoCount == 1 ? "spelersfoto" : "spelersfoto's") beschikbaar</span> }
+                            </div>
+                        </div>
+                        <button type="button" class="game-photo-action admin-photos-manage" aria-expanded="@(selectedGameId == game.Id)"
+                                disabled="@busy" @onclick="() => ToggleGame(game.Id)">@(selectedGameId == game.Id ? "Sluiten" : "Afbeelding beheren")</button>
+                    </div>
+
+                    @if (selectedGameId == game.Id)
+                    {
+                        <div class="admin-photos-detail">
+                            @if (game.AccountPhotoCount > 0)
+                            {
+                                <section>
+                                    <h3>Kies een bestaande spelersfoto</h3>
+                                    <p>De oorspronkelijke foto van de speler blijft behouden.</p>
+                                    <div class="admin-photos-sources">
+                                        @foreach (var source in sources)
+                                        {
+                                            <div class="admin-photos-source">
+                                                <div class="admin-photos-source-image"><img src="/admin/photos/source/@game.Id/@source.AccountId" alt="Foto van @source.AccountName" loading="lazy" /></div>
+                                                <strong>@source.AccountName</strong>
+                                                <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => UseSource(game.Id, source.AccountId)">Kies als standaard</button>
+                                            </div>
+                                        }
+                                    </div>
+                                </section>
+                            }
+                            <section>
+                                <h3>Of upload een nieuwe standaardafbeelding</h3>
+                                <p>PNG, JPEG of WebP. Deze afbeelding verschijnt bij alle accounts zonder eigen foto.</p>
+                                <InputFile @key="(game.Id, imageVersion)" OnChange="args => Upload(game.Id, args)" accept="image/png,image/jpeg,image/webp" disabled="@busy" />
+                            </section>
+                            @if (game.HasDefaultPhoto)
+                            {
+                                <section>
+                                    <h3>Standaardafbeelding bewerken</h3>
+                                    <button type="button" class="game-photo-background-action" aria-label="Egale achtergrond verwijderen" title="Egale achtergrond verwijderen"
+                                            disabled="@busy" @onclick="() => PreviewBackgroundRemoval(game.Id)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M3 16.5 12.8 6.7a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8L10.5 20H6.5L3 16.5Z" />
+                                            <path d="m7.5 12 5 5M10.5 20H21" />
+                                        </svg>
+                                    </button>
+                                </section>
+                                <section class="admin-photos-remove">
+                                    <h3>Standaardafbeelding verwijderen</h3>
+                                    @if (confirmRemove)
+                                    {
+                                        <p>Accounts zonder eigen foto zien daarna geen afbeelding voor dit spel.</p>
+                                        <button type="button" class="game-photo-action" @onclick="() => confirmRemove = false">Annuleren</button>
+                                        <button type="button" class="game-photo-action" disabled="@busy" @onclick="() => Remove(game.Id)">Ja, standaard verwijderen</button>
+                                    }
+                                    else { <button type="button" class="game-photo-action" @onclick="() => confirmRemove = true">Verwijderen…</button> }
+                                </section>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    }
+
+    @if (backgroundPreviewUrl is not null)
+    {
+        <div class="game-background-overlay" @onclick="CloseBackgroundPreview">
+            <section class="game-background-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-background-title" @onclick:stopPropagation>
+                <h2 id="admin-background-title">Egale achtergrond verwijderen</h2>
+                <p>Controleer of de doos helemaal zichtbaar blijft.</p>
+                <div class="game-background-comparison">
+                    <div><strong>Origineel</strong><div class="game-background-image"><img src="@backgroundOriginalUrl" alt="Originele standaardafbeelding" /></div></div>
+                    <div><strong>Zonder achtergrond</strong><div class="game-background-image"><img src="@backgroundPreviewUrl" alt="Bewerkte standaardafbeelding met transparante achtergrond" /></div></div>
+                </div>
+                <div class="game-background-actions">
+                    <button type="button" class="game-photo-action" disabled="@busy" @onclick="CloseBackgroundPreview">Annuleren</button>
+                    <button type="button" class="button" disabled="@busy" @onclick="SaveBackgroundRemoval">Bewaren</button>
+                </div>
+            </section>
+        </div>
+    }
+
+    @if (PageCount > 1)
+    {
+        <nav class="admin-photos-pagination" aria-label="Spelpagina's">
+            <button type="button" class="game-photo-action" disabled="@(currentPage == 1 || loading)" @onclick="() => GoToPage(currentPage - 1)">← Vorige</button>
+            <span>Pagina @currentPage van @PageCount</span>
+            <button type="button" class="game-photo-action" disabled="@(currentPage == PageCount || loading)" @onclick="() => GoToPage(currentPage + 1)">Volgende →</button>
+        </nav>
+    }
+</div>

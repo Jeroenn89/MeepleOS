@@ -50,13 +50,15 @@ try
         wimId = (await jeroen.CallAsync("add_player", new { name = "Wim" })).GetProperty("id").GetInt32();
         await jeroen.CallAsync("record_game_session", new
         {
-            boardGameId = gameId, playedAt = "2026-11-25",
+            boardGameId = gameId,
+            playedAt = "2026-11-25",
             players = new[] { new { playerId = jeroenId, score = 40, position = 1 }, new { playerId = wimId, score = 20, position = 2 } },
             winnerPlayerIds = new[] { jeroenId }
         });
         await jeroen.CallAsync("record_game_session", new
         {
-            boardGameId = gameId, playedAt = "2026-11-24",
+            boardGameId = gameId,
+            playedAt = "2026-11-24",
             players = new[] { new { playerId = jeroenId }, new { playerId = wimId } },
             winnerPlayerIds = new[] { wimId }
         });
@@ -68,9 +70,17 @@ try
         catch (InvalidOperationException ex) when (ex.Message.StartsWith("MCP add_boardgame:")) { }
     }
     await using (var jeroen = await McpTools.ConnectAsync(root, databasePath: path, authToken: Token("jeroen-test", "jeroen-stamp")))
-        for (var i = 0; i < 21; i++) await jeroen.CallAsync("get_boardgames");
+    {
+        for (var i = 0; i < 21; i++)
+        {
+            await jeroen.CallAsync("get_boardgames");
+        }
+    }
+
     await using (var wim = await McpTools.ConnectAsync(root, readOnly: true, databasePath: path, authToken: Token("wim-test", "wim-stamp")))
+    {
         await wim.CallAsync("get_boardgames");
+    }
 
     await CheckManualManageAsync(options);
     var webDll = args.SingleOrDefault()
@@ -122,14 +132,27 @@ catch (Exception ex)
 finally
 {
     Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-    foreach (var suffix in new[] { "", "-wal", "-shm" }) if (File.Exists(path + suffix)) File.Delete(path + suffix);
+    foreach (var suffix in new[] { "", "-wal", "-shm" })
+    {
+        if (File.Exists(path + suffix))
+        {
+            File.Delete(path + suffix);
+        }
+    }
+
     var keys = path + ".auth-keys";
-    if (Directory.Exists(keys)) Directory.Delete(keys, recursive: true);
+    if (Directory.Exists(keys))
+    {
+        Directory.Delete(keys, recursive: true);
+    }
 }
 
 static void Check(bool condition, string message)
 {
-    if (!condition) throw new Exception(message);
+    if (!condition)
+    {
+        throw new Exception(message);
+    }
 }
 
 static async Task CheckManualManageAsync(DbContextOptions<MeepleDbContext> options)
@@ -154,7 +177,10 @@ static async Task CheckManualManageAsync(DbContextOptions<MeepleDbContext> optio
     Field("duration", 60);
     await Save();
     await using (var db = new MeepleDbContext(options))
+    {
         Field("editGameId", (await db.Boardgames.SingleAsync(x => x.Name == "Handmatig spel")).Id);
+    }
+
     Field("gameName", "Handmatig spel bijgewerkt");
     Field("duration", 75);
     await Save();
@@ -214,28 +240,41 @@ static async Task CheckAdminPageAsync(string root, string database, string webDl
             AllowAutoRedirect = false,
             CookieContainer = new CookieContainer(),
             ServerCertificateCustomValidationCallback = (_, _, _, _) => true
-        }) { BaseAddress = new Uri($"https://localhost:{port}") };
+        })
+        { BaseAddress = new Uri($"https://localhost:{port}") };
         using var anonymous = Client();
         for (var attempt = 0; attempt < 40; attempt++)
         {
-            if (process.HasExited) throw new Exception("Webserver stopte tijdens de admintest.");
-            try { if ((await anonymous.GetAsync("/login")).IsSuccessStatusCode) break; }
+            if (process.HasExited)
+            {
+                throw new Exception("Webserver stopte tijdens de admintest.");
+            }
+
+            try
+            {
+                if ((await anonymous.GetAsync("/login")).IsSuccessStatusCode)
+                {
+                    break;
+                }
+            }
             catch (HttpRequestException) { }
             await Task.Delay(250);
         }
-        Check((await anonymous.GetAsync("/accounts")).StatusCode != HttpStatusCode.OK, "anoniem heeft geen toegang");
+        Check((await anonymous.GetAsync("/admin")).StatusCode != HttpStatusCode.OK, "anoniem heeft geen toegang");
         using var regular = Client();
         await Login(regular, "Wim");
-        Check((await regular.GetAsync("/accounts?logStatus=Failed")).StatusCode != HttpStatusCode.OK, "gewone gebruiker heeft geen toegang");
+        Check((await regular.GetAsync("/admin?logStatus=Failed")).StatusCode != HttpStatusCode.OK, "gewone gebruiker heeft geen toegang");
         using var admin = Client();
         await Login(admin, "Jeroen");
         var manage = await admin.GetStringAsync("/manage");
         Check(manage.Contains("Nieuw bordspel opslaan") && !manage.Contains("Nieuw bordspel invoeren"),
             "nieuwknop verschijnt niet wanneer het lege nieuw-formulier al actief is");
-        var page = await admin.GetAsync("/accounts?logStatus=Failed");
+        var page = await admin.GetAsync("/admin?logStatus=Failed");
         var body = await page.Content.ReadAsStringAsync();
         Check(page.StatusCode == HttpStatusCode.OK && body.Contains("MCP-activiteitenlog")
-            && body.Contains("Ongeldig") && body.Contains("Bestaande accounts"), "admin ziet log en accountbeheer");
+            && body.Contains("Ongeldig"), "admin ziet activiteitenlog");
+        var accountsPage = await admin.GetStringAsync("/admin");
+        Check(accountsPage.Contains("Bestaande accounts"), "admin ziet accountbeheer");
         Check(body.Contains("1 item · Pagina 1 van 1") && body.Contains("Chatverzoek · 7 toolaanroepen")
             && body.Contains("1 mislukt") && body.Contains("record_game_session"),
             "filter op fouten laat het volledige chatverzoek zien");
@@ -244,17 +283,17 @@ static async Task CheckAdminPageAsync(string root, string database, string webDl
             && body.Contains("<span class=\"activity-id-name\">(Wim)</span>")
             && body.Contains("<span class=\"activity-id-name\">(Activiteitsspel)</span>"),
             "speler-, winnaar- en spel-ID's tonen hun namen in de logparameters");
-        var filtered = await admin.GetStringAsync("/accounts?logAccount=wim-test&logTool=get_boardgames&logStatus=Success");
+        var filtered = await admin.GetStringAsync("/admin?logAccount=wim-test&logTool=get_boardgames&logStatus=Success");
         Check(filtered.Contains("Wim") && filtered.Contains("get_boardgames") && filtered.Contains("1 item")
             && !filtered.Contains("Chatverzoek"), "account- en toolfilter voor losse aanroepen");
-        var many = await admin.GetStringAsync("/accounts?logPage=999");
+        var many = await admin.GetStringAsync("/admin?logPage=999");
         Check(many.Contains("Pagina 2 van 2") && many.Contains("Vorige")
             && many.Contains("25 items") && many.Contains("Chatverzoek · 7 toolaanroepen"),
             "paginering telt chatverzoeken als één item en houdt de groep bij elkaar");
-        var manual = await admin.GetStringAsync("/accounts?logTool=website.update_boardgame");
+        var manual = await admin.GetStringAsync("/admin?logTool=website.update_boardgame");
         Check(manual.Contains("Handmatig spel bijgewerkt") && manual.Contains("Jeroen")
             && manual.Contains("website.update_boardgame"), "handmatige wijzigingen zijn zichtbaar voor admins");
-        var accountToken = Regex.Match(body, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
+        var accountToken = Regex.Match(accountsPage, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"").Groups[1].Value;
         var created = await admin.PostAsync("/accounts", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = WebUtility.HtmlDecode(accountToken),
@@ -262,7 +301,7 @@ static async Task CheckAdminPageAsync(string root, string database, string webDl
             ["password"] = "TestPassword123!",
             ["playerId"] = ""
         }));
-        Check(created.StatusCode == HttpStatusCode.Redirect && created.Headers.Location?.ToString() == "/accounts?created=1",
+        Check(created.StatusCode == HttpStatusCode.Redirect && created.Headers.Location?.ToString() == "/admin?created=1",
             "bestaande accountaanmaak blijft werken");
         await using (var db = new MeepleDbContext(new DbContextOptionsBuilder<MeepleDbContext>()
             .UseSqlite($"Data Source={database};Pooling=False").Options))
@@ -275,7 +314,7 @@ static async Task CheckAdminPageAsync(string root, string database, string webDl
                     ["__RequestVerificationToken"] = WebUtility.HtmlDecode(accountToken),
                     ["password"] = "TestPassword123!"
                 }));
-            Check(reset.StatusCode == HttpStatusCode.Redirect && reset.Headers.Location?.ToString() == "/accounts?updated=1",
+            Check(reset.StatusCode == HttpStatusCode.Redirect && reset.Headers.Location?.ToString() == "/admin?updated=1",
                 "wachtwoordreset blijft werken");
         }
 
@@ -295,7 +334,11 @@ static async Task CheckAdminPageAsync(string root, string database, string webDl
     }
     finally
     {
-        if (!process.HasExited) process.Kill(entireProcessTree: true);
+        if (!process.HasExited)
+        {
+            process.Kill(entireProcessTree: true);
+        }
+
         await process.WaitForExitAsync();
     }
 }

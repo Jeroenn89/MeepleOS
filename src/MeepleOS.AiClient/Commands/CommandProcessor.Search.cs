@@ -23,7 +23,11 @@ public sealed partial class CommandProcessor
 
     private static void TraceGamePlan(string stage, Plan plan, Action<string>? onTrace)
     {
-        if (onTrace is null) return;
+        if (onTrace is null)
+        {
+            return;
+        }
+
         var games = (plan.Actions ?? []).Where(action => action.Kind == "add_boardgame").ToList();
         if (games.Count == 0)
         {
@@ -31,9 +35,11 @@ public sealed partial class CommandProcessor
             return;
         }
         foreach (var game in games)
+        {
             onTrace($"{stage} voor {game.Name}: minimumspelers={Show(game.MinPlayers)}, "
                 + $"maximumspelers={Show(game.MaxPlayers)}, geen vast maximum={game.NoMaximum}, "
                 + $"speelduur={Show(game.EstimatedMinutes)} minuten; vraag aanwezig={!string.IsNullOrWhiteSpace(plan.Question)}.");
+        }
     }
 
     private static string FormatOnlineFacts(ActionPlan action, string command, IReadOnlyList<GameSearchHit> hits)
@@ -42,23 +48,45 @@ public sealed partial class CommandProcessor
         var sourced = new List<(string Fact, GameSearchHit Hit)>();
         void Add(string key, int? value)
         {
-            if (!missing.Contains(key) || value is null) return;
+            if (!missing.Contains(key) || value is null)
+            {
+                return;
+            }
+
             var hit = GameSearchEvidence.PreferredSource(hits, value.Value, key);
-            if (hit is not null) sourced.Add((key, hit));
+            if (hit is not null)
+            {
+                sourced.Add((key, hit));
+            }
         }
         Add("minimumaantal spelers", action.MinPlayers);
         Add("maximumaantal spelers", action.MaxPlayers);
         Add("speelduur", action.EstimatedMinutes);
-        if (sourced.Count == 0) return "";
+        if (sourced.Count == 0)
+        {
+            return "";
+        }
 
         var lines = new List<string>();
         var min = sourced.Any(fact => fact.Fact == "minimumaantal spelers");
         var max = sourced.Any(fact => fact.Fact == "maximumaantal spelers");
-        if (min && max) lines.Add($"Spelers: {action.MinPlayers}–{action.MaxPlayers}");
-        else if (min) lines.Add($"Minimumspelers: {action.MinPlayers}");
-        else if (max) lines.Add($"Maximumspelers: {action.MaxPlayers}");
+        if (min && max)
+        {
+            lines.Add($"Spelers: {action.MinPlayers}–{action.MaxPlayers}");
+        }
+        else if (min)
+        {
+            lines.Add($"Minimumspelers: {action.MinPlayers}");
+        }
+        else if (max)
+        {
+            lines.Add($"Maximumspelers: {action.MaxPlayers}");
+        }
+
         if (sourced.Any(fact => fact.Fact == "speelduur"))
+        {
             lines.Add($"Speelduur: {action.EstimatedMinutes} minuten");
+        }
 
         var sources = sourced.GroupBy(fact => fact.Hit.Url, StringComparer.OrdinalIgnoreCase)
             .Select(group =>

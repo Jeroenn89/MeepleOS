@@ -25,11 +25,16 @@ public partial class Chat : IDisposable
             html.Append(HtmlEncoder.Default.Encode(message[offset..match.Index]));
             var url = match.Groups["url"].Value;
             if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            {
                 html.Append("<a href=\"").Append(HtmlEncoder.Default.Encode(url))
                     .Append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
                     .Append(HtmlEncoder.Default.Encode(match.Groups["label"].Value)).Append("</a>");
+            }
             else
+            {
                 html.Append(HtmlEncoder.Default.Encode(match.Value));
+            }
+
             offset = match.Index + match.Length;
         }
         html.Append(HtmlEncoder.Default.Encode(message[offset..]));
@@ -62,11 +67,16 @@ public partial class Chat : IDisposable
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
+        {
             await JS.InvokeVoidAsync("meepleChat.bindComposer", promptInput);
+        }
+
         await JS.InvokeVoidAsync("meepleChat.animateNewMessages", chatWindow);
 
         if (!scrollPending)
+        {
             return;
+        }
 
         scrollPending = false;
         await JS.InvokeVoidAsync("meepleChat.scrollToBottom", chatWindow);
@@ -76,7 +86,9 @@ public partial class Chat : IDisposable
     {
         var command = prompt.Trim();
         if (command.Length == 0 || busy)
+        {
             return;
+        }
 
         prompt = "";
         var exchange = ChatService.Conversation.Begin(command);
@@ -96,7 +108,9 @@ public partial class Chat : IDisposable
     private async Task Confirm()
     {
         if (pending is null || busy)
+        {
             return;
+        }
 
         var exchange = pending;
         pending = null;
@@ -106,7 +120,9 @@ public partial class Chat : IDisposable
     private void Cancel()
     {
         if (pending is null)
+        {
             return;
+        }
 
         var exchange = pending;
         pending = null;

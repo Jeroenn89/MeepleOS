@@ -21,15 +21,30 @@ if (args.Contains("--live-bommen", StringComparer.OrdinalIgnoreCase))
         var games = await mcp.CallAsync("get_boardgames");
         Console.WriteLine(result.Message);
         Console.WriteLine($"Tavily-aanroepen: {search.RequestCount}; opgeslagen spellen: {games.GetArrayLength()}");
-        foreach (var line in trace) Console.WriteLine(line);
+        foreach (var line in trace)
+        {
+            Console.WriteLine(line);
+        }
+
         if (!games.EnumerateArray().Any(game => game.GetProperty("name").GetString() == "1000 Bommen & Granaten!"))
+        {
             throw new Exception("Het spel is niet onder de officiële Nederlandse titel opgeslagen.");
+        }
     }
     finally
     {
         foreach (var suffix in new[] { "", "-wal", "-shm" })
-            if (File.Exists(database + suffix)) File.Delete(database + suffix);
-        if (File.Exists(ledgerPath)) File.Delete(ledgerPath);
+        {
+            if (File.Exists(database + suffix))
+            {
+                File.Delete(database + suffix);
+            }
+        }
+
+        if (File.Exists(ledgerPath))
+        {
+            File.Delete(ledgerPath);
+        }
     }
     return;
 }
@@ -79,37 +94,52 @@ if (args.Contains("--account-tests", StringComparer.OrdinalIgnoreCase))
         || !record.Value.GetProperty("players").EnumerateArray().Any(p => p.GetProperty("playerId").GetInt32() == 13)
         || record.Value.GetProperty("players").EnumerateArray().Any(p => p.GetProperty("playerId").GetInt32() == 2)
         || record.Value.GetProperty("winnerPlayerIds")[0].GetInt32() != 13)
+    {
         throw new Exception($"'ik' werd niet als Bert verwerkt: {answer.Message}");
+    }
+
     var mistakenTools = new FakeTools { SelfPlayerName = "Bert" };
     var mistaken = await new CommandProcessor(mistakenTools, new SequencePlanner(new Plan
-        { Actions = [Session("Carcassonne", ["Jeroen", "Pallas"], ["Jeroen"])] }))
+    { Actions = [Session("Carcassonne", ["Jeroen", "Pallas"], ["Jeroen"])] }))
         .RunAsync("Ik speelde Carcassonne met Pallas; ik won.", new DateOnly(2026, 11, 11));
     if (mistakenTools.LastRecord is not null || !mistaken.Message.Contains("Jeroen"))
+    {
         throw new Exception("Een onterecht door AI genoemde Jeroen werd opgeslagen.");
+    }
+
     var collectionTools = new FakeTools { CarcassonneOwned = false };
     var collectionAnswer = await new CommandProcessor(collectionTools, new SequencePlanner(new Plan
-        { Actions = [new ActionPlan { Kind = "add_to_collection", Name = "Carcassonne" }] }))
+    { Actions = [new ActionPlan { Kind = "add_to_collection", Name = "Carcassonne" }] }))
         .RunAsync("Voeg Carcassonne toe aan mijn collectie.", new DateOnly(2026, 11, 11));
     if (!collectionTools.Calls.Contains("add_boardgame_to_collection") || collectionTools.Calls.Contains("add_boardgame")
         || !collectionAnswer.Message.Contains("aan je collectie toegevoegd"))
+    {
         throw new Exception("MeepleCompanion voegde een gespeeld spel niet aan de collectie toe.");
+    }
+
     var catalogTools = new FakeTools { CatalogBoardgameName = "Azul" };
     var internet = new FakeGameSearch();
     var catalogAnswer = await new CommandProcessor(catalogTools, new SequencePlanner(new Plan
-        { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Azul" }] }), gameSearch: internet)
+    { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Azul" }] }), gameSearch: internet)
         .RunAsync("Voeg Azul toe aan mijn collectie.", new DateOnly(2026, 11, 11));
     if (!catalogTools.Calls.Contains("find_boardgame_in_catalog")
         || !catalogTools.Calls.Contains("add_existing_boardgame_to_collection")
         || catalogTools.Calls.Contains("add_boardgame") || internet.Calls != 0
         || !catalogAnswer.Message.Contains("Azul aan je collectie toegevoegd"))
+    {
         throw new Exception($"Gedeelde catalogus werd niet vóór internet gebruikt: {catalogAnswer.Message}");
+    }
+
     var absentTools = new FakeTools();
     var fallbackSearch = new FakeGameSearch();
     await new CommandProcessor(absentTools, new SequencePlanner(new Plan
-        { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Onbekend" }] }), gameSearch: fallbackSearch)
+    { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Onbekend" }] }), gameSearch: fallbackSearch)
         .RunAsync("Voeg Onbekend toe aan mijn collectie.", new DateOnly(2026, 11, 11));
     if (!absentTools.Calls.Contains("find_boardgame_in_catalog") || fallbackSearch.Calls != 1)
+    {
         throw new Exception("Een onbekende catalogustitel kreeg geen online terugval.");
+    }
+
     Console.WriteLine("Accountidentiteit: Bert registreert zichzelf als deelnemer en winnaar.");
     return;
 }
@@ -131,7 +161,7 @@ if (args.Contains("--product-page-tests", StringComparer.OrdinalIgnoreCase))
         using var http = new HttpClient(handler);
         var tools = new FakeTools();
         var planner = new SequencePlanner(new Plan
-            { Actions = [new ActionPlan { Kind = "add_boardgame", Name = example.Name }] });
+        { Actions = [new ActionPlan { Kind = "add_boardgame", Name = example.Name }] });
         var result = await new CommandProcessor(tools, planner, gameSearch: new TavilyGameSearch(http, "mock-key"))
             .RunAsync($"Voeg {example.Name} toe aan mijn collectie", new DateOnly(2026, 11, 24));
         var saved = tools.LastBoardgame;
@@ -140,7 +170,9 @@ if (args.Contains("--product-page-tests", StringComparer.OrdinalIgnoreCase))
             || saved.Value.GetProperty("estimatedMinutes").GetInt32() != example.Minutes
             || handler.SearchCalls != 1 || handler.ExtractCalls != 1 || planner.RequestCount != 1
             || !result.Message.Contains(example.Url))
+        {
             throw new Exception($"Productpagina voor {example.Name} gaf geen betrouwbare spelgegevens: {result.Message}");
+        }
     }
     var longPage = "Players: 2-4. " + new string('x', 1200) + " Relevante paginainhoud na het oude fragment.";
     var contextPlanner = new SequencePlanner(
@@ -150,7 +182,10 @@ if (args.Contains("--product-page-tests", StringComparer.OrdinalIgnoreCase))
         gameSearch: new FakeGameSearch(new GameSearchHit("Testspel | Publisher", "https://publisher.example/testspel", longPage)))
         .RunAsync("Voeg Testspel toe aan mijn collectie", new DateOnly(2026, 11, 24));
     if (contextPlanner.Commands.Count != 2 || !contextPlanner.Commands[1].Contains("Relevante paginainhoud na het oude fragment"))
+    {
         throw new Exception("Gemini kreeg nog uitsluitend de eerste 900 tekens van een bronpagina.");
+    }
+
     Console.WriteLine("Productpagina's: Gekraakt! en Cabanga verwerkt met één zoekactie en één pagina-extractie.");
     return;
 }
@@ -161,7 +196,10 @@ if (args.Contains("--live-product-page", StringComparer.OrdinalIgnoreCase))
     var hits = await search.SearchAsync("Gekraakt!", ["minimumaantal spelers", "maximumaantal spelers", "speelduur"]);
     var official = hits.SingleOrDefault(hit => hit.Url == "https://www.999games.nl/product/gekraakt/8721184285800");
     if (official?.ProductFacts != "Spelers: 2-5. Speelduur: 60 minuten." || search.RequestCount != 2)
+    {
         throw new Exception($"Live productpagina gaf geen complete specificaties; Tavily-verzoeken: {search.RequestCount}.");
+    }
+
     Console.WriteLine("Live Tavily: Gekraakt! heeft 2-5 spelers en 60 minuten; één zoekactie, één extractie.");
     return;
 }
@@ -177,7 +215,10 @@ if (args.Contains("--live-product-flow", StringComparer.OrdinalIgnoreCase))
     if (saved is null || saved.Value.GetProperty("minPlayers").GetInt32() != 2
         || saved.Value.GetProperty("maxPlayers").GetInt32() != 5
         || saved.Value.GetProperty("estimatedMinutes").GetInt32() != 60)
+    {
         throw new Exception($"Live Gemini/Tavily-proef voegde Gekraakt! niet toe: {result.Message}");
+    }
+
     Console.WriteLine($"Live Gemini/Tavily: Gekraakt! 2-5 spelers, 60 minuten; {planner.RequestCount} Gemini- en {search.RequestCount} Tavily-verzoeken; geen database gewijzigd.");
     return;
 }
@@ -201,10 +242,16 @@ var passed = 0;
     await processor.RunAsync("Kun je Freakytown registreren met Roan?", date);
     if (planner.Commands[1].Contains("El Dorado") || planner.Commands[2].Contains("Monopoly")
         || planner.Commands[2].Contains("El Dorado") || !planner.Commands[2].Contains("Freakytown"))
+    {
         throw new Exception("Een nieuwe registratie kreeg oude AI-context.");
+    }
+
     await processor.RunAsync("vandaag", date);
     if (!planner.Commands[3].Contains("Freakytown") || !planner.Commands[3].Contains("Aanvullende gegevens: vandaag"))
+    {
         throw new Exception("Aanvullende informatie verloor de lopende registratie.");
+    }
+
     passed++;
 }
 await Check("Automatische winnaar uit volgordescores", new Plan { Actions = [Session("De Zoektocht naar El Dorado", ["Jeroen", "Wim", "Nick"], [])] },
@@ -219,7 +266,10 @@ await Check("Automatische winnaar uit volgordescores", new Plan { Actions = [Ses
     var result = await new CommandProcessor(tools, new SequencePlanner(new Plan { Actions = [Session("El Dorado", ["Jeroen", "Wim"], ["Wim"])] }), gameSearch: search)
         .RunAsync("Ik speelde El Dorado met Wim; Wim won.", new DateOnly(2026, 11, 11));
     if (!result.Message.Contains("De Zoektocht naar El Dorado geregistreerd") || search.Calls != 0)
+    {
         throw new Exception("El Dorado werd niet als bestaand spel herkend.");
+    }
+
     passed++;
 }
 await Check("Gedeelde overwinning", new Plan { Actions = [new ActionPlan { Kind = "record_session", Boardgame = "Carcassonne", PlayedAt = "2026-11-11", Players = [new() { Name = "Jeroen", Score = 20 }, new() { Name = "Pallas", Score = 40 }, new() { Name = "Roan", Score = 40 }] }] },
@@ -230,11 +280,17 @@ await Check("Expliciete winnaar heeft voorrang", new Plan { Actions = [new Actio
     var processor = new CommandProcessor(new FakeTools(), new FakePlanner(new Plan { Actions = [Session("Carcassonne", ["Jeroen", "Pallas"], [])] }, false));
     var missing = await processor.RunAsync("Ik speelde Carcassonne met Pallas.", new DateOnly(2026, 11, 11));
     if (!missing.Message.Contains("Wie heeft gewonnen") || processor.PendingCommand is null)
+    {
         throw new Exception("Ontbrekende winnaar werd niet gevraagd.");
+    }
+
     passed++;
 }
 if (!SessionWinnerResolver.Resolve([new(1, 5), new(2, 1)], null, ScoreWinRule.Lowest).SequenceEqual([2]))
+{
     throw new Exception("Laagste score winregel faalde.");
+}
+
 passed++;
 {
     var planner = new SequencePlanner(new Plan { Question = "Wie won en wanneer speelde je?" },
@@ -245,10 +301,16 @@ passed++;
     var second = await processor.RunAsync("Vandaag, Wim heeft gewonnen.", new DateOnly(2026, 11, 12));
     if (first.GeminiRequests != 1 || !planner.Commands[1].Contains("El Dorado gespeeld")
         || !second.Message.Contains("geregistreerd") || processor.PendingCommand is not null)
+    {
         throw new Exception("Gesprekscontext ging verloren.");
+    }
+
     if (new CommandProcessor(new FakeTools(), new SequencePlanner(new Plan { Actions = [new() { Kind = "get_players" }] }))
             .PendingCommand is not null)
+    {
         throw new Exception("Een nieuwe chatsessie erfde context.");
+    }
+
     passed++;
 }
 await Check("Bestaande speler en spel", new Plan { Actions = [Session("Carcassonne", ["Jeroen", "Pallas"], ["Jeroen"])] }, t => t.Calls.Contains("record_game_session"));
@@ -277,7 +339,10 @@ await Check("Gemini wil bestaand spel dubbel toevoegen", new Plan { Actions = [n
         || !planner.Commands[1].Contains("Munchkin")
         || result.GeminiRequests != 2 || !result.Message.Contains("geregistreerd")
         || processor.PendingCommand is not null || tools.LastRecord?.GetProperty("boardGameId").GetInt32() != 8)
+    {
         throw new Exception($"Gemini-vraag over bekend spel is niet afgehandeld: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -288,7 +353,10 @@ await Check("Gemini wil bestaand spel dubbel toevoegen", new Plan { Actions = [n
     var result = await processor.RunAsync("MUNCKIN!!!", new DateOnly(2026, 11, 12));
     if (!planner.Commands[0].Contains("Munchkin gespeeld") || !result.Message.Contains("geregistreerd")
         || tools.LastRecord?.GetProperty("boardGameId").GetInt32() != 8)
+    {
         throw new Exception($"Een verduidelijking van de spelnaam werkte niet: {result.Message}");
+    }
+
     passed++;
 }
 await Check("Onbekende speler", new Plan { Actions = [new() { Kind = "add_player", Name = "Kevin" }, Session("Carcassonne", ["Jeroen", "Kevin"], ["Kevin"])] },
@@ -357,7 +425,10 @@ await Check("Gemini-limiet", new Plan(), t => true, false, true);
     var second = await processor.RunAsync("Olivier deed mee", date);
     if (!first.Message.Contains("Deed Olivier mee") || !tools.Calls.Contains("add_player")
         || tools.LastRecord?.GetProperty("players").GetArrayLength() != 2 || !second.Message.Contains("geregistreerd"))
+    {
         throw new Exception("De verduidelijking over een deelnemer is niet verwerkt.");
+    }
+
     passed++;
 }
 {
@@ -370,7 +441,10 @@ await Check("Gemini-limiet", new Plan(), t => true, false, true);
     var result = await processor.RunAsync("Welke spelers zijn er?", date);
     if (planner.Commands[1] != "Welke spelers zijn er?" || processor.PendingCommand is not null
         || !result.Message.StartsWith("Spelers:"))
+    {
         throw new Exception("Een nieuwe vraag bleef ten onrechte vastzitten aan een oude vervolgvraag.");
+    }
+
     passed++;
 }
 {
@@ -386,7 +460,9 @@ await Check("Gemini-limiet", new Plan(), t => true, false, true);
     var first = await processor.RunAsync(original, date);
     if (!first.Message.Contains("minimumaantal") || processor.PendingCommand is null
         || tools.Calls.Any(call => call.StartsWith("add_") || call == "record_game_session"))
+    {
         throw new Exception($"Vervolgvraag is niet veilig: {first.Message}");
+    }
 
     var second = await processor.RunAsync("2 tot 4 spelers, 45 minuten", date);
     if (processor.PendingCommand is not null || !planner.Commands[1].Contains(original)
@@ -396,7 +472,10 @@ await Check("Gemini-limiet", new Plan(), t => true, false, true);
         || tools.LastRecord?.GetProperty("boardGameId").GetInt32() != 5
         || tools.LastRecord?.GetProperty("players")[1].GetProperty("playerId").GetInt32() != 4
         || !second.Message.Contains("geregistreerd"))
+    {
         throw new Exception($"Vervolg van potje is mislukt: {second.Message}");
+    }
+
     passed++;
 }
 {
@@ -408,7 +487,10 @@ await Check("Gemini-limiet", new Plan(), t => true, false, true);
     var first = await processor.RunAsync(original, new DateOnly(2026, 11, 11));
     var second = await processor.RunAsync("2 tot 4 spelers, 45 minuten", new DateOnly(2026, 11, 11));
     if (!first.Message.Contains("maximum") || !planner.Commands[1].Contains(original) || !second.Message.Contains("geregistreerd"))
+    {
         throw new Exception("Gemini-vraag verloor de oorspronkelijke registratie.");
+    }
+
     passed++;
 }
 await Check("Toon catalogus", new Plan { Actions = [new() { Kind = "get_boardgames" }, new() { Kind = "get_players" }, new() { Kind = "get_expansions" }] },
@@ -421,8 +503,11 @@ await Check("Alleen lezen voegt onbekende deelnemer niet toe", new Plan { Action
 await Check("Alleen lezen blokkeert gemengd plan", new Plan { Actions = [new() { Kind = "get_players" }, new() { Kind = "delete_player", Id = 2 }] },
     t => t.Calls.SequenceEqual(["get_boardgames", "get_players", "get_game_expansions"]), readOnly: true);
 foreach (var kind in new[] { "add_boardgame", "add_expansion", "record_session", "update_player", "update_boardgame", "update_expansion", "update_session", "delete_boardgame", "delete_expansion", "delete_session" })
+{
     await Check($"Alleen lezen blokkeert {kind}", new Plan { Actions = [new() { Kind = kind }] },
         t => t.Calls.SequenceEqual(["get_boardgames", "get_players", "get_game_expansions"]), readOnly: true);
+}
+
 using (var http = new HttpClient(new LimitHandler()))
 {
     var gemini = new GeminiPlanner(http, "mock-key");
@@ -438,7 +523,11 @@ using (var http = new HttpClient(new LimitHandler()))
     var result = await processor.RunAsync("Ik heb El Dorado gespeeld met Wim en Nick.", new DateOnly(2026, 11, 12));
     if (handler.Calls != 3 || result.GeminiRequests != 3 || processor.PendingCommand is null
         || tools.Calls.Contains("record_game_session")
-        || !result.Message.Contains("Gemini is tijdelijk")) throw new Exception("Gemini 503 retry of contextbehoud faalde.");
+        || !result.Message.Contains("Gemini is tijdelijk"))
+    {
+        throw new Exception("Gemini 503 retry of contextbehoud faalde.");
+    }
+
     passed++;
 }
 {
@@ -449,7 +538,10 @@ using (var http = new HttpClient(new LimitHandler()))
         .RunAsync("Ik speelde Carcassonne met Pallas; Jeroen won.", new DateOnly(2026, 11, 11));
     if (handler.Calls != 3 || result.GeminiRequests != 3
         || tools.Calls.Count(call => call == "record_game_session") != 1)
+    {
         throw new Exception("Gemini-herstel registreerde het potje niet precies eenmaal.");
+    }
+
     passed++;
 }
 {
@@ -466,7 +558,10 @@ using (var http = new HttpClient(new LimitHandler()))
         || !result.Message.Contains("Winnaar(s): Jeroen")
         || !result.Message.Contains("Spelers: 2–4") || !result.Message.Contains("Speelduur: 45 minuten")
         || !result.Message.Contains("[publisher.example](https://publisher.example/freakytown)"))
+    {
         throw new Exception($"Tavily-verrijking of bronvermelding mislukt: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -474,8 +569,11 @@ using (var http = new HttpClient(new LimitHandler()))
         "Monopoly playing time: 90 minutes."));
     var planner = new SequencePlanner(
         new Plan { Question = "Voor Monopoly ontbreekt nog speelduur in minuten. Wat zijn die gegevens?" },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
-            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
+            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools();
     var trace = new List<string>();
     var result = await new CommandProcessor(tools, planner, gameSearch: search, onTrace: trace.Add)
@@ -487,7 +585,10 @@ using (var http = new HttpClient(new LimitHandler()))
         || !result.Message.Contains("[publisher.example](https://publisher.example/monopoly)")
         || result.Message.Contains("Spelers: 2–8")
         || trace.All(line => !line.Contains("1 bronresultaten, bruikbare gegevens: speelduur")))
+    {
         throw new Exception($"Monopoly-speelduur werd niet automatisch gebruikt: {result.Message}");
+    }
+
     Console.WriteLine("Tavily-test: Monopoly board game playing time minutes -> 1 bron; 90 minuten gebruikt; MCP add_boardgame en record_game_session.");
     passed++;
 }
@@ -495,7 +596,7 @@ using (var http = new HttpClient(new LimitHandler()))
     var search = new FakeGameSearch(new GameSearchHit("Monopoly | Publisher", "https://publisher.example/monopoly",
         "Monopoly is for 2-8 players. Playing time: 90 minutes."));
     var planner = new SequencePlanner(
-        new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"]) ] },
+        new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
         new Plan { Question = "Voor Monopoly ontbreken nog minimumaantal spelers, maximumaantal spelers en speelduur." });
     var tools = new FakeTools();
     var trace = new List<string>();
@@ -506,7 +607,10 @@ using (var http = new HttpClient(new LimitHandler()))
         || !tools.Calls.Contains("add_boardgame") || !tools.Calls.Contains("record_game_session")
         || processor.PendingCommand is not null || !result.Message.Contains("Monopoly geregistreerd")
         || trace.All(line => !line.Contains("bruikbare gegevens: minimumaantal spelers, maximumaantal spelers, speelduur")))
+    {
         throw new Exception($"Gemini-vraag overschreef complete Tavily-gegevens: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -521,16 +625,22 @@ using (var http = new HttpClient(new LimitHandler()))
         .RunAsync("Registreer Monopoly met Jeroen en Pallas; Jeroen won vandaag.", new DateOnly(2026, 11, 11));
     if (planner.RequestCount != 3 || !planner.Commands[2].Contains("minimaal 2 spelers, maximaal 8 spelers, speelduur 90 minuten")
         || !result.Message.Contains("Monopoly geregistreerd") || !tools.Calls.Contains("record_game_session"))
+    {
         throw new Exception($"Gemini bleef gevonden spelgegevens opnieuw vragen: {result.Message}");
+    }
+
     passed++;
 }
 {
     var search = new FakeGameSearch(new GameSearchHit("Monopoly | Publisher", "https://publisher.example/monopoly",
         "Monopoly is for 2-8 players. Playing time: 90 minutes."));
     var planner = new SequencePlanner(
-        new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"]) ] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 3,
-            MaxPlayers = 5, EstimatedMinutes = 120 }] });
+        new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 3,
+            MaxPlayers = 5, EstimatedMinutes = 120 }]
+        });
     var tools = new FakeTools();
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Ik speelde Monopoly met Pallas; ik won.", new DateOnly(2026, 11, 11));
@@ -538,7 +648,10 @@ using (var http = new HttpClient(new LimitHandler()))
         || tools.LastBoardgame?.GetProperty("minPlayers").GetInt32() != 2
         || tools.LastBoardgame?.GetProperty("maxPlayers").GetInt32() != 8
         || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 90)
+    {
         throw new Exception($"Gemini liet het potje na Tavily weg: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -553,7 +666,10 @@ using (var http = new HttpClient(new LimitHandler()))
     if (search.Calls != 1 || !result.Message.Contains("Bronnen:")
         || !result.Message.Contains("[publisher.example](https://publisher.example/games/freakytown) (spelers)")
         || !result.Message.Contains("[BoardGameGeek](https://boardgamegeek.com/boardgame/123/freakytown) (speelduur)"))
+    {
         throw new Exception($"Meerdere bronpagina's werden niet afzonderlijk vermeld: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -567,7 +683,10 @@ using (var http = new HttpClient(new LimitHandler()))
     if (search.Calls != 2 || !planner.Commands[1].Contains("Aanvullende gegevens: zoek ze op")
         || second.Message.Contains("Bordspellen:") || second.Message.Contains("Spelers:")
         || processor.PendingCommand is null)
+    {
         throw new Exception($"Vervolgvraag lekte cataloguslijsten: {first.Message} / {second.Message}");
+    }
+
     passed++;
 }
 {
@@ -579,7 +698,10 @@ using (var http = new HttpClient(new LimitHandler()))
         .RunAsync("Voeg bordspel FreakyTown toe: 2-4 spelers, 45 minuten.", new DateOnly(2026, 11, 11));
     if (search.Calls != 0 || planner.RequestCount != 1 || !tools.Calls.Contains("add_boardgame")
         || result.Message.Contains("Bron:"))
+    {
         throw new Exception($"Gebruikersgegevens zijn niet hergebruikt: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -592,7 +714,10 @@ using (var http = new HttpClient(new LimitHandler()))
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Voeg bordspel FreakyTown toe.", new DateOnly(2026, 11, 11));
     if (!result.Message.Contains("speelduur") || tools.Calls.Contains("add_boardgame"))
+    {
         throw new Exception($"Onbevestigde speelduur is opgeslagen: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -601,7 +726,10 @@ using (var http = new HttpClient(new LimitHandler()))
     var result = await new CommandProcessor(new FakeTools(), planner, gameSearch: search)
         .RunAsync("Ik speelde Carcassonne met Pallas; ik won.", new DateOnly(2026, 11, 11));
     if (search.Calls != 0 || planner.RequestCount != 1 || result.Message.Contains("Bron:"))
+    {
         throw new Exception("Bestaand spel veroorzaakte online zoekactie of bronvermelding.");
+    }
+
     passed++;
 }
 {
@@ -609,12 +737,23 @@ using (var http = new HttpClient(new LimitHandler()))
     using var http = new HttpClient(handler);
     var search = new TavilyGameSearch(http, "mock-key");
     var hits = await search.SearchAsync("FreakyTown");
-    if (handler.Calls != 2 || hits.Count != 1) throw new Exception("BGG-zoekactie en Tavily-fallback gaven onverwacht resultaat.");
+    if (handler.Calls != 2 || hits.Count != 1)
+    {
+        throw new Exception("BGG-zoekactie en Tavily-fallback gaven onverwacht resultaat.");
+    }
+
     await search.SearchAsync("FreakyTown", ["speelduur"]);
     if (handler.Calls != 4 || handler.LastQuery != "FreakyTown board game playing time minutes")
+    {
         throw new Exception("Tavily zocht niet gericht naar speelduur.");
+    }
+
     await new TavilyGameSearch(http, "").SearchAsync("FreakyTown");
-    if (handler.Calls != 4) throw new Exception("Ontbrekende Tavily-sleutel veroorzaakte een verzoek.");
+    if (handler.Calls != 4)
+    {
+        throw new Exception("Ontbrekende Tavily-sleutel veroorzaakte een verzoek.");
+    }
+
     handler.TooManyRequests = true;
     try { await search.SearchAsync("FreakyTown"); throw new Exception("Tavily-limiet had moeten stoppen."); }
     catch (GameSearchUnavailableException ex) when (ex.Message.Contains("Tavily") && handler.Calls == 5) { }
@@ -625,8 +764,11 @@ using (var http = new HttpClient(new LimitHandler()))
         "El Dorado is for 2-4 players. Playing time: 45 minutes."));
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("El Dorado", ["Jeroen", "Pallas"], ["Jeroen"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "The Quest for El Dorado", MinPlayers = 2, MaxPlayers = 4, EstimatedMinutes = 45 },
-            Session("The Quest for El Dorado", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "The Quest for El Dorado", MinPlayers = 2, MaxPlayers = 4, EstimatedMinutes = 45 },
+            Session("The Quest for El Dorado", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools { IncludeElDorado = false };
     var trace = new List<string>();
     var result = await new CommandProcessor(tools, planner, gameSearch: search, onTrace: trace.Add)
@@ -634,7 +776,10 @@ using (var http = new HttpClient(new LimitHandler()))
     if (!result.Message.Contains("El Dorado geregistreerd") || !tools.Calls.Contains("record_game_session")
         || tools.LastBoardgame?.GetProperty("name").GetString() != "El Dorado"
         || trace.All(line => !line.Contains("gekoppeld aan gevraagde naam")))
+    {
         throw new Exception($"Uitgebreide El Dorado-titel blokkeerde registratie: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -643,8 +788,11 @@ using (var http = new HttpClient(new LimitHandler()))
         new GameSearchHit("Monopoly | Source B", "https://database.example/monopoly", "Monopoly playing time: 90 minutes."));
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
-            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
+            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools();
     var trace = new List<string>();
     var result = await new CommandProcessor(tools, planner, gameSearch: search, onTrace: trace.Add)
@@ -652,7 +800,10 @@ using (var http = new HttpClient(new LimitHandler()))
     if (tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 45
         || !tools.Calls.Contains("record_game_session")
         || trace.All(line => !line.Contains("Broncontrole Monopoly, speelduur: uitgever vermeldt een eenduidige waarde")))
+    {
         throw new Exception($"Uitgever kreeg geen voorrang boven afwijkende website: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -660,14 +811,20 @@ using (var http = new HttpClient(new LimitHandler()))
         "Monopoly is for 2-8 players. Playing time: 60-90 minutes."));
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
-            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
+            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools();
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Ik speelde Monopoly met Pallas; ik won.", new DateOnly(2026, 11, 12));
     if (tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 90
         || !tools.Calls.Contains("record_game_session") || !result.Message.Contains("Speelduur: 90 minuten"))
+    {
         throw new Exception($"Bovengrens van speelduurrange werd niet als geschatte duur gebruikt: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -679,8 +836,11 @@ using (var http = new HttpClient(new LimitHandler()))
     var search = new TavilyGameSearch(http, "mock-key");
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 5 },
-            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 5 },
+            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools();
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Ik speelde Monopoly met Pallas; ik won.", new DateOnly(2026, 11, 13));
@@ -688,7 +848,10 @@ using (var http = new HttpClient(new LimitHandler()))
         || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 180
         || !tools.Calls.Contains("record_game_session") || !result.Message.Contains("boardgamegeek.com/boardgame/1406/monopoly")
         || result.Message.Contains("5 minuten"))
+    {
         throw new Exception($"BGG Monopoly of speelduurrange faalde: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -700,8 +863,11 @@ using (var http = new HttpClient(new LimitHandler()))
     var search = new TavilyGameSearch(http, "mock-key");
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("El Dorado", ["Jeroen", "Pallas"], ["Pallas"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "The Quest for El Dorado", MinPlayers = 2, MaxPlayers = 4, EstimatedMinutes = 45 },
-            Session("The Quest for El Dorado", ["Jeroen", "Pallas"], ["Pallas"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "The Quest for El Dorado", MinPlayers = 2, MaxPlayers = 4, EstimatedMinutes = 45 },
+            Session("The Quest for El Dorado", ["Jeroen", "Pallas"], ["Pallas"])]
+        });
     var tools = new FakeTools { IncludeElDorado = false };
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Ik speelde El Dorado met Pallas; Pallas won.", new DateOnly(2026, 11, 13));
@@ -709,7 +875,10 @@ using (var http = new HttpClient(new LimitHandler()))
         || !tools.Calls.Contains("record_game_session")
         || tools.LastBoardgame?.GetProperty("name").GetString() != "The Quest for El Dorado"
         || !result.Message.Contains("boardgamegeek.com/boardgame/271615/the-quest-for-el-dorado"))
+    {
         throw new Exception($"BGG El Dorado werd niet automatisch geregistreerd: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -726,15 +895,21 @@ using (var http = new HttpClient(new LimitHandler()))
     var search = new TavilyGameSearch(http, "mock-key");
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
-            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
+            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools();
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Ik speelde Monopoly met Pallas; ik won.", new DateOnly(2026, 11, 13));
     if (handler.Queries.Count != 2 || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 90
         || !result.Message.Contains("publisher.example/games/monopoly")
         || result.Message.Contains("boardgamegeek.com/boardgame/43"))
+    {
         throw new Exception($"BGG-uitbreiding/editie werd gebruikt of publisher-fallback faalde: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -745,14 +920,20 @@ using (var http = new HttpClient(new LimitHandler()))
             "2-8 players. Playing time: 90 minutes."));
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
-            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
+            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools();
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Ik speelde Monopoly met Pallas; ik won.", new DateOnly(2026, 11, 13));
     if (tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 180
         || !result.Message.Contains("boardgamegeek.com/boardgame/1406/monopoly"))
+    {
         throw new Exception($"BGG kreeg geen voorrang boven afwijkende publisher-waarde: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -765,8 +946,11 @@ using (var http = new HttpClient(new LimitHandler()))
     var search = new TavilyGameSearch(http, "mock-key");
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("El Dorado", ["Jeroen", "Pallas"], ["Pallas"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "El Dorado", MinPlayers = 3, MaxPlayers = 5, EstimatedMinutes = 45 },
-            Session("El Dorado", ["Jeroen", "Pallas"], ["Pallas"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "El Dorado", MinPlayers = 3, MaxPlayers = 5, EstimatedMinutes = 45 },
+            Session("El Dorado", ["Jeroen", "Pallas"], ["Pallas"])]
+        });
     var tools = new FakeTools { IncludeElDorado = false };
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync("Ik speelde El Dorado met Pallas; Pallas won.", new DateOnly(2026, 11, 13));
@@ -775,7 +959,10 @@ using (var http = new HttpClient(new LimitHandler()))
         || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 45
         || !result.Message.Contains("boardgamegeek.com/boardgame/271615/the-quest-for-el-dorado")
         || !result.Message.Contains("publisher.example/el-dorado"))
+    {
         throw new Exception($"BGG-spelers en publisher-speelduur werden niet gecombineerd: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -791,15 +978,21 @@ using (var http = new HttpClient(new LimitHandler()))
     var hits = await new TavilyGameSearch(http, "mock-key").SearchAsync("Monopoly");
     var planner = new SequencePlanner(
         new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
-        new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 5 },
-            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+        new Plan
+        {
+            Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly", MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 5 },
+            Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+        });
     var tools = new FakeTools();
     var result = await new CommandProcessor(tools, planner, gameSearch: new FakeGameSearch(hits.ToArray()))
         .RunAsync("Ik speelde Monopoly met Pallas; ik won.", new DateOnly(2026, 11, 13));
     if (handler.Queries.Count != 3 || hits.Count != 2
         || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 90
         || !result.Message.Contains("publisher.example/monopoly"))
+    {
         throw new Exception("Gerichte Tavily-herhaling na ontbrekende BGG-speelduur faalde.");
+    }
+
     passed++;
 }
 foreach (var (typed, canonical) in new[]
@@ -815,16 +1008,22 @@ foreach (var (typed, canonical) in new[]
     var tools = new FakeTools { IncludeElDorado = false };
     tools.ExtraBoardgames.Add(new Item(20, canonical));
     var search = new FakeGameSearch();
-    var planner = new SequencePlanner(new Plan { Actions = [
+    var planner = new SequencePlanner(new Plan
+    {
+        Actions = [
         new ActionPlan { Kind = "add_boardgame", Name = typed },
         Session(typed, ["Jeroen", "Pallas"], ["Jeroen"])
-    ] });
+    ]
+    });
     var result = await new CommandProcessor(tools, planner, gameSearch: search)
         .RunAsync($"Ik speelde {typed} met Pallas; ik won.", new DateOnly(2026, 11, 13));
     if (!result.Message.Contains($"Potje {canonical} geregistreerd") || search.Calls != 0
         || tools.Calls.Contains("add_boardgame") || tools.LastRecord?.GetProperty("boardGameId").GetInt32() != 20
         || planner.RequestCount != 1)
+    {
         throw new Exception($"Bestaand spel '{typed}' werd niet als '{canonical}' herkend: {result.Message}");
+    }
+
     passed++;
 }
 foreach (var (typed, canonical, slug) in new[]
@@ -846,7 +1045,10 @@ foreach (var (typed, canonical, slug) in new[]
     if (handler.Queries.Count != 1 || planner.RequestCount != 1
         || tools.LastBoardgame?.GetProperty("name").GetString() != canonical
         || !tools.Calls.Contains("record_game_session") || !result.Message.Contains("boardgamegeek.com/boardgame/987"))
+    {
         throw new Exception($"BGG herkende '{typed}' niet als '{canonical}': {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -858,7 +1060,10 @@ foreach (var (typed, canonical, slug) in new[]
         gameSearch: search).RunAsync("Ik speelde pacu pacu met Pallas; ik won.", new DateOnly(2026, 11, 13));
     if (!result.Message.Contains("Welk bordspel bedoel je") || search.Calls != 0
         || tools.Calls.Contains("record_game_session"))
+    {
         throw new Exception($"Dubbelzinnige naam werd niet verduidelijkt: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -876,7 +1081,10 @@ foreach (var (typed, canonical, slug) in new[]
         .RunAsync("Ik speelde pacu pacu met Pallas; ik won.", new DateOnly(2026, 11, 13));
     if (handler.Queries.Count != 1 || !result.Message.Contains("Welk bordspel bedoel je")
         || tools.Calls.Contains("add_boardgame"))
+    {
         throw new Exception($"Twee aannemelijke BGG-spellen werden niet verduidelijkt: {result.Message}");
+    }
+
     passed++;
 }
 {
@@ -885,7 +1093,10 @@ foreach (var (typed, canonical, slug) in new[]
         new SequencePlanner(new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] }))
         .RunAsync("Ik speelde Qwizzle met Pallas; ik won.", new DateOnly(2026, 11, 13));
     if (!result.Message.Contains("Welk bordspel bedoel je") || tools.Calls.Contains("record_game_session"))
+    {
         throw new Exception("Gemini koppelde een andere spelnaam zonder aanwijzing in de opdracht.");
+    }
+
     passed++;
 }
 var root = Directory.GetCurrentDirectory();
@@ -915,13 +1126,16 @@ try
         if (!monopoly.Message.Contains("Monopoly geregistreerd") || !freakytown.Message.Contains("Freakytown geregistreerd")
             || planner.Commands[1].Contains("El Dorado") || planner.Commands[2].Contains("El Dorado")
             || search.Calls != 0 || processor.PendingCommand is not null)
+        {
             throw new Exception($"Opeenvolgende registraties op de echte testdatabase faalden: {monopoly.Message} / {freakytown.Message}. {string.Join(" | ", integrationErrors)}");
+        }
+
         passed++;
 
         var sourcedSearch = new FakeGameSearch(new GameSearchHit("Testopoly | Publisher", "https://publisher.example/testopoly",
             "Testopoly: 2-8 players, 90 minutes."));
         var sourcedPlanner = new SequencePlanner(
-            new Plan { Actions = [Session("Testopoly", ["Jeroen", "Pallas"], ["Jeroen"]) ] },
+            new Plan { Actions = [Session("Testopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
             new Plan { Question = "Wat zijn het spelersaantal en de speelduur van Testopoly?" });
         var sourcedProcessor = new CommandProcessor(writable, sourcedPlanner, gameSearch: sourcedSearch);
         var sourcedResult = await sourcedProcessor.RunAsync("Ik speelde Testopoly met Pallas; ik won.", day);
@@ -933,13 +1147,20 @@ try
             || savedGame.GetProperty("maxPlayers").GetInt32() != 8
             || savedGame.GetProperty("estimatedMinutes").GetInt32() != 90
             || savedSessions.GetArrayLength() != 1)
+        {
             throw new Exception($"Tavily-registratie op de testdatabase faalde: {sourcedResult.Message}");
+        }
+
         passed++;
     }
     await using (var readonlyTools = await McpTools.ConnectAsync(root, readOnly: true))
     {
         var players = await readonlyTools.CallAsync("get_players");
-        if (!players.EnumerateArray().Any(p => p.GetProperty("name").GetString() == "Testspeler")) throw new Exception("Testdatabase is niet leesbaar.");
+        if (!players.EnumerateArray().Any(p => p.GetProperty("name").GetString() == "Testspeler"))
+        {
+            throw new Exception("Testdatabase is niet leesbaar.");
+        }
+
         try { await readonlyTools.CallAsync("add_player", new { name = "Verboden" }); throw new Exception("Schrijven was toegestaan."); }
         catch (InvalidOperationException ex) when (ex.Message.Contains("geblokkeerd")) { }
     }
@@ -954,7 +1175,9 @@ try
         var error = await process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
         if (process.ExitCode != 0 || !output.Contains("Testspeler") || !output.Contains("Bordspellen:") || !output.Contains("Uitbreidingen:"))
+        {
             throw new Exception($"Alleen-lezenlijst mislukt: {error} {output}");
+        }
     }
     passed++;
 }
@@ -962,14 +1185,23 @@ finally
 {
     Environment.SetEnvironmentVariable("MEEPLEOS_DB_PATH", oldDb);
     foreach (var suffix in new[] { "", "-wal", "-shm" })
-        if (File.Exists(testDb + suffix)) File.Delete(testDb + suffix);
+    {
+        if (File.Exists(testDb + suffix))
+        {
+            File.Delete(testDb + suffix);
+        }
+    }
 }
 await CheckGeminiLedger(testDirectory);
 Console.WriteLine($"{passed} tests geslaagd; 0 echte Gemini-verzoeken. Integratietest gebruikte een aparte tijdelijke database.");
 
 async Task CheckGeminiLedger(string directory)
 {
-    if (RequestLedger.DefaultPerMinute != 15 || RequestLedger.DefaultPerDay != 500) throw new Exception("Onjuiste standaardlimieten.");
+    if (RequestLedger.DefaultPerMinute != 15 || RequestLedger.DefaultPerDay != 500)
+    {
+        throw new Exception("Onjuiste standaardlimieten.");
+    }
+
     var instant = new DateTimeOffset(2026, 11, 11, 12, 0, 0, TimeSpan.Zero);
     var minutePath = Path.Combine(directory, $"gemini-minute-{Guid.NewGuid():N}.json");
     var dayPath = Path.Combine(directory, $"gemini-day-{Guid.NewGuid():N}.json");
@@ -981,37 +1213,72 @@ async Task CheckGeminiLedger(string directory)
         var planner = new GeminiPlanner(http, "mock-key", ledger: new RequestLedger(minutePath, 15, 500, () => instant));
         var catalog = new Catalog([], [], []);
         var today = new DateOnly(2026, 11, 11);
-        for (var i = 0; i < 15; i++) await planner.PlanAsync("test", catalog, today);
-        if (handler.Calls != 15 || planner.RequestCount != 15 || CountLedger(minutePath) != 15) throw new Exception("De eerste 15 verzoeken zijn niet juist geteld.");
+        for (var i = 0; i < 15; i++)
+        {
+            await planner.PlanAsync("test", catalog, today);
+        }
+
+        if (handler.Calls != 15 || planner.RequestCount != 15 || CountLedger(minutePath) != 15)
+        {
+            throw new Exception("De eerste 15 verzoeken zijn niet juist geteld.");
+        }
+
         try { await planner.PlanAsync("test", catalog, today); throw new Exception("Verzoek 16 had geblokkeerd moeten worden."); }
         catch (InvalidOperationException ex) when (ex.Message.Contains("per minuut")) { }
-        if (handler.Calls != 15 || CountLedger(minutePath) != 15) throw new Exception("Een geblokkeerd verzoek is geteld.");
+        if (handler.Calls != 15 || CountLedger(minutePath) != 15)
+        {
+            throw new Exception("Een geblokkeerd verzoek is geteld.");
+        }
+
         instant = instant.AddMinutes(1);
         await planner.PlanAsync("test", catalog, today);
-        if (handler.Calls != 16 || CountLedger(minutePath) != 16) throw new Exception("Het minuutvenster is niet op tijd verlopen.");
+        if (handler.Calls != 16 || CountLedger(minutePath) != 16)
+        {
+            throw new Exception("Het minuutvenster is niet op tijd verlopen.");
+        }
+
         passed++;
 
         var mcp = new FakeTools();
         await mcp.CallAsync("get_boardgames");
         await mcp.CallAsync("get_players");
         await mcp.CallAsync("get_game_expansions");
-        if (handler.Calls != 16 || CountLedger(minutePath) != 16) throw new Exception("MCP-leesacties verhoogden de Gemini-teller.");
+        if (handler.Calls != 16 || CountLedger(minutePath) != 16)
+        {
+            throw new Exception("MCP-leesacties verhoogden de Gemini-teller.");
+        }
+
         var commandResult = await new CommandProcessor(mcp, planner).RunAsync("toon spelers", today);
         if (commandResult.GeminiRequests != 1 || handler.Calls != 17 || CountLedger(minutePath) != 17 || mcp.Calls.Count != 6)
+        {
             throw new Exception("Een opdracht telde MCP-aanroepen als Gemini-verzoeken.");
+        }
+
         passed++;
 
         instant = new DateTimeOffset(2026, 11, 11, 22, 59, 0, TimeSpan.Zero); // 23:59 in Amsterdam
         var dayHandler = new PlanHandler();
         using var dayHttp = new HttpClient(dayHandler);
         var dayPlanner = new GeminiPlanner(dayHttp, "mock-key", ledger: new RequestLedger(dayPath, 1000, 500, () => instant));
-        for (var i = 0; i < 500; i++) await dayPlanner.PlanAsync("test", catalog, today);
+        for (var i = 0; i < 500; i++)
+        {
+            await dayPlanner.PlanAsync("test", catalog, today);
+        }
+
         try { await dayPlanner.PlanAsync("test", catalog, today); throw new Exception("Verzoek 501 had geblokkeerd moeten worden."); }
         catch (InvalidOperationException ex) when (ex.Message.Contains("per dag")) { }
-        if (dayHandler.Calls != 500 || CountLedger(dayPath) != 500) throw new Exception("De daglimiet telt onjuist.");
+        if (dayHandler.Calls != 500 || CountLedger(dayPath) != 500)
+        {
+            throw new Exception("De daglimiet telt onjuist.");
+        }
+
         instant = instant.AddMinutes(1); // 00:00 in Amsterdam
         await dayPlanner.PlanAsync("test", catalog, today.AddDays(1));
-        if (dayHandler.Calls != 501 || CountLedger(dayPath) != 501) throw new Exception("De Amsterdamse daggrens is onjuist.");
+        if (dayHandler.Calls != 501 || CountLedger(dayPath) != 501)
+        {
+            throw new Exception("De Amsterdamse daggrens is onjuist.");
+        }
+
         passed++;
 
         var noKeyHandler = new PlanHandler();
@@ -1019,12 +1286,22 @@ async Task CheckGeminiLedger(string directory)
         var noKeyPlanner = new GeminiPlanner(noKeyHttp, "", ledger: new RequestLedger(noKeyPath, 15, 500));
         try { await noKeyPlanner.PlanAsync("test", catalog, today); throw new Exception("Een ontbrekende sleutel had moeten stoppen."); }
         catch (InvalidOperationException ex) when (ex.Message.Contains("GEMINI_API_KEY")) { }
-        if (noKeyHandler.Calls != 0 || noKeyPlanner.RequestCount != 0 || File.Exists(noKeyPath)) throw new Exception("Een niet-verstuurd verzoek is geteld.");
+        if (noKeyHandler.Calls != 0 || noKeyPlanner.RequestCount != 0 || File.Exists(noKeyPath))
+        {
+            throw new Exception("Een niet-verstuurd verzoek is geteld.");
+        }
+
         passed++;
     }
     finally
     {
-        foreach (var path in new[] { minutePath, dayPath, noKeyPath }) if (File.Exists(path)) File.Delete(path);
+        foreach (var path in new[] { minutePath, dayPath, noKeyPath })
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 }
 
@@ -1039,17 +1316,23 @@ async Task RunNameTests()
         var tools = new FakeTools { IncludeElDorado = false };
         tools.ExtraBoardgames.Add(new Item(20, canonical));
         var search = new FakeGameSearch();
-        var planner = new SequencePlanner(new Plan { Actions = [
+        var planner = new SequencePlanner(new Plan
+        {
+            Actions = [
             new ActionPlan { Kind = "add_boardgame", Name = typed },
             Session(typed, ["Jeroen", "Pallas", "Klaas"], ["Jeroen"])
-        ] });
+        ]
+        });
         var result = await new CommandProcessor(tools, planner, gameSearch: search)
             .RunAsync($"Registreer een potje {typed} met mij, Pallas en Klaas. Ik heb vandaag gewonnen.",
                 new DateOnly(2026, 11, 13));
         if (!result.Message.Contains($"Potje {canonical} geregistreerd") || search.Calls != 0
             || tools.Calls.Contains("add_boardgame") || tools.LastRecord?.GetProperty("boardGameId").GetInt32() != 20
             || !tools.Calls.Contains("add_player"))
+        {
             throw new Exception($"Bestaand spel '{typed}' werd niet geregistreerd: {result.Message}");
+        }
+
         count++;
     }
     foreach (var (stored, typed) in new[]
@@ -1061,15 +1344,21 @@ async Task RunNameTests()
         var tools = new FakeTools();
         tools.ExtraBoardgames.Add(new Item(20, stored));
         var search = new FakeGameSearch();
-        var result = await new CommandProcessor(tools, new SequencePlanner(new Plan { Actions = [
+        var result = await new CommandProcessor(tools, new SequencePlanner(new Plan
+        {
+            Actions = [
             new ActionPlan { Kind = "add_boardgame", Name = typed },
             Session(typed, ["Jeroen", "Pallas"], ["Jeroen"])
-        ] }), gameSearch: search).RunAsync($"Ik speelde {typed} met Pallas; ik won.",
+        ]
+        }), gameSearch: search).RunAsync($"Ik speelde {typed} met Pallas; ik won.",
             new DateOnly(2026, 11, 17));
         if (!result.Message.Contains($"Potje {stored} geregistreerd") || search.Calls != 0
             || tools.Calls.Contains("add_boardgame")
             || tools.LastRecord?.GetProperty("boardGameId").GetInt32() != 20)
+        {
             throw new Exception($"Titelvariant {typed} werd niet als bestaand {stored} herkend: {result.Message}");
+        }
+
         count++;
 
         var duplicateTools = new FakeTools();
@@ -1080,7 +1369,10 @@ async Task RunNameTests()
             gameSearch: duplicateSearch).RunAsync($"Voeg {typed} toe", new DateOnly(2026, 11, 17));
         if (duplicateTools.Calls.Contains("add_boardgame") || duplicateSearch.Calls != 0
             || !duplicate.Message.Contains("Geen actie nodig"))
+        {
             throw new Exception($"Dubbele titelvariant {typed} werd toegevoegd: {duplicate.Message}");
+        }
+
         count++;
     }
     foreach (var (command, action) in new[]
@@ -1099,18 +1391,27 @@ async Task RunNameTests()
         if (tools.Calls.Contains("add_boardgame")
             || action.Kind == "add_boardgame" && !result.Message.Contains("Geen actie nodig")
             || action.Kind != "add_boardgame" && tools.LastBoardgameMutation?.GetProperty("id").GetInt32() != 20)
+        {
             throw new Exception($"Bestaand spel bij {action.Kind} verkeerd gekoppeld: {result.Message}");
+        }
+
         count++;
     }
     {
         var tools = new FakeTools { IncludeElDorado = false };
         tools.ExtraBoardgames.Add(new Item(20, canonical));
-        var result = await new CommandProcessor(tools, new SequencePlanner(new Plan { Actions = [
+        var result = await new CommandProcessor(tools, new SequencePlanner(new Plan
+        {
+            Actions = [
             new ActionPlan { Kind = "delete_boardgame", Id = 20 },
             new ActionPlan { Kind = "delete_boardgame", Id = 8 }
-        ] })).RunAsync("Verwijder The Castles of Burgundy en Munchkin.", new DateOnly(2026, 11, 13));
+        ]
+        })).RunAsync("Verwijder The Castles of Burgundy en Munchkin.", new DateOnly(2026, 11, 13));
         if (tools.BoardgameMutationIds.Count != 2 || !tools.BoardgameMutationIds.SequenceEqual([20, 8]))
+        {
             throw new Exception($"Meerdere doelspellen kregen hetzelfde ID: {result.Message}");
+        }
+
         count++;
     }
     {
@@ -1120,7 +1421,10 @@ async Task RunNameTests()
             new SequencePlanner(new Plan { Actions = [Session(canonical, ["Jeroen", "Pallas"], ["Jeroen"])] }))
             .RunAsync("Ik speelde Qwizzle met Pallas; ik won.", new DateOnly(2026, 11, 13));
         if (!result.Message.Contains("Welk bordspel bedoel je") || tools.Calls.Contains("record_game_session"))
+        {
             throw new Exception($"Onverwante Gemini-spelnaam werd geaccepteerd: {result.Message}");
+        }
+
         count++;
     }
     Console.WriteLine($"{count} gerichte bordspelnaamtests geslaagd.");
@@ -1152,7 +1456,10 @@ async Task RunClarificationTests()
         if (!result.Message.Contains("geregistreerd") || tools.LastBoardgame?.GetProperty("name").GetString() != title
             || handler.Queries.Count == 0 || !handler.Queries[0].Contains($"/{selectedId}")
             || !planner.Commands[0].Contains("Aangeboden spelopties") || processor.PendingCommand is not null)
+        {
             throw new Exception($"Keuze '{reply}' voor {title} faalde: {result.Message}");
+        }
+
         checks++;
     }
 
@@ -1186,7 +1493,10 @@ async Task RunClarificationTests()
             gameSearch: search, onTrace: clarificationTrace.Add);
         var question = await first.RunAsync("Ik speelde Dune met Pallas; ik won.", date);
         if (!question.Message.Contains("Welke editie") || first.PendingChoices.Count != 2)
+        {
             throw new Exception($"BGG-opties werden niet bewaard: {question.Message}; {string.Join(" | ", clarificationTrace)}");
+        }
+
         var next = new CommandProcessor(tools,
             new SequencePlanner(new Plan { GameChoice = "2", Actions = [Session("Dune", ["Jeroen", "Pallas"], ["Jeroen"])] }),
             pendingCommand: first.PendingCommand, gameSearch: search, pendingQuestion: first.PendingQuestion,
@@ -1194,7 +1504,10 @@ async Task RunClarificationTests()
             rejectedBggIds: first.RejectedBggIds);
         var result = await next.RunAsync("de tweede", date);
         if (!result.Message.Contains("geregistreerd") || next.PendingCommand is not null)
+        {
             throw new Exception($"Keuzecontext ging tussen chatberichten verloren: {result.Message}");
+        }
+
         checks++;
     }
 
@@ -1202,7 +1515,8 @@ async Task RunClarificationTests()
         var tools = new FakeTools();
         var planner = new SequencePlanner(new Plan
         {
-            GameChoice = "Munchkin", Actions = [Session("Munchkin", ["Jeroen", "Pallas"], ["Jeroen"])]
+            GameChoice = "Munchkin",
+            Actions = [Session("Munchkin", ["Jeroen", "Pallas"], ["Jeroen"])]
         });
         var processor = new CommandProcessor(tools, planner,
             pendingCommand: "Ik speelde een fantasyspel met Pallas; ik won.",
@@ -1210,7 +1524,10 @@ async Task RunClarificationTests()
         var result = await processor.RunAsync("de tweede", date);
         if (!result.Message.Contains("Munchkin geregistreerd") || tools.LastRecord?.GetProperty("boardGameId").GetInt32() != 8
             || !planner.Commands[0].Contains("Vorige vraag van MeepleOS"))
+        {
             throw new Exception($"Keuze uit bestaande spellen faalde: {result.Message}");
+        }
+
         checks++;
     }
 
@@ -1230,7 +1547,10 @@ async Task RunClarificationTests()
         if (!handler.Queries.Any(query => query.Contains("other edition"))
             || tools.LastBoardgame?.GetProperty("name").GetString() != "Dune: Imperium"
             || !result.Message.Contains("geregistreerd"))
+        {
             throw new Exception($"Afgewezen edities zijn herhaald: {result.Message}");
+        }
+
         checks++;
     }
     Console.WriteLine($"{checks} gerichte verduidelijkingstests geslaagd.");
@@ -1247,7 +1567,10 @@ async Task RunSearchTests()
         var tools = new FakeTools { IncludeElDorado = false };
         var plans = new List<Plan> { new() { Actions = [Session(typed, ["Jeroen", "Pallas"], ["Jeroen"])] } };
         if (reviewName)
+        {
             plans.Add(new Plan { Actions = [Session(canonical, ["Jeroen", "Pallas"], ["Jeroen"])] });
+        }
+
         var planner = new SequencePlanner(plans.ToArray());
         var result = await new CommandProcessor(tools, planner, gameSearch: new TavilyGameSearch(http, "mock-key"))
             .RunAsync($"Ik speelde {typed} met Pallas; ik won.", new DateOnly(2026, 11, 13));
@@ -1257,7 +1580,10 @@ async Task RunSearchTests()
             || tools.LastBoardgame?.GetProperty("maxPlayers").GetInt32() != max
             || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != minutes
             || !result.Message.Contains($"boardgamegeek.com/boardgame/{id}"))
+        {
             throw new Exception($"BGG-zoekroute voor {typed} faalde ({handler.Queries.Count} zoekopdrachten: {string.Join("; ", handler.Queries)}): {result.Message}");
+        }
+
         count++;
     }
 
@@ -1306,7 +1632,10 @@ async Task RunSearchTests()
             .RunAsync("Ik speelde Wink met Pallas; ik won.", new DateOnly(2026, 11, 13));
         if (!result.Message.Contains("Welk bordspel bedoel je") || tools.Calls.Contains("add_boardgame")
             || handler.Queries.Count < 1 || planner.RequestCount != 2)
+        {
             throw new Exception($"Onzekere Wink-variant werd zonder verduidelijking toegevoegd: {result.Message}");
+        }
+
         count++;
     }
 
@@ -1319,7 +1648,10 @@ async Task RunSearchTests()
         using var http = new HttpClient(handler);
         await new TavilyGameSearch(http, "mock-key", trace.Add).SearchAsync("Wink");
         if (trace.All(line => !line.Contains("resultaten, maar geen passend basisspel")))
+        {
             throw new Exception("Afgewezen zoekresultaten werden als lege zoekopdracht gemeld.");
+        }
+
         count++;
     }
 
@@ -1330,7 +1662,10 @@ async Task RunSearchTests()
         await new TavilyGameSearch(http, "mock-key", trace.Add).SearchAsync("Wink");
         if (trace.All(line => !line.Contains("BGG-zoekopdracht gaf geen resultaten"))
             || handler.Queries.Distinct(StringComparer.OrdinalIgnoreCase).Count() != handler.Queries.Count)
+        {
             throw new Exception("Lege resultaten of de gerichte zoekstrategie werden niet correct verwerkt.");
+        }
+
         count++;
     }
 
@@ -1343,8 +1678,11 @@ async Task RunPendingFactsTests()
     const string original = "Ik heb vandaag Thessaloniki gespeeld met Jeroen en Klaas. Ik won.";
     ActionPlan Potje() => new()
     {
-        Kind = "record_session", Boardgame = "Thessaloniki", PlayedAt = today.ToString("yyyy-MM-dd"),
-        Players = [new() { Name = "Jeroen" }, new() { Name = "Klaas" }], Winners = ["Jeroen"]
+        Kind = "record_session",
+        Boardgame = "Thessaloniki",
+        PlayedAt = today.ToString("yyyy-MM-dd"),
+        Players = [new() { Name = "Jeroen" }, new() { Name = "Klaas" }],
+        Winners = ["Jeroen"]
     };
     void Verify(FakeTools tools, CommandResult result, int minimum, int maximum, int minutes)
     {
@@ -1358,7 +1696,9 @@ async Task RunPendingFactsTests()
             || tools.LastRecord?.GetProperty("playedAt").GetString() != today.ToString("yyyy-MM-dd")
             || tools.LastRecord?.GetProperty("players").GetArrayLength() != 2
             || tools.LastRecord?.GetProperty("winnerPlayerIds")[0].GetInt32() != 2)
+        {
             throw new Exception($"Thessaloniki-registratie is onvolledig: {result.Message}");
+        }
     }
 
     {
@@ -1375,27 +1715,35 @@ async Task RunPendingFactsTests()
             || first.InputExample != "Bijvoorbeeld: 2–5 spelers, 60 minuten"
             || search.Calls != 0 || processor.PendingCommand is not null
             || !planner.Commands[1].Contains(original))
+        {
             throw new Exception($"Korte aanvulling of herhaalde Gemini-vraag is niet verwerkt: {first.Message} / {second.Message}");
+        }
+
         Verify(tools, second, 2, 5, 60);
     }
     {
         var tools = new FakeTools();
         var planner = new SequencePlanner(new Plan
-            { Question = "Hoeveel spelers kunnen meedoen en hoelang duurt het spel?" });
+        { Question = "Hoeveel spelers kunnen meedoen en hoelang duurt het spel?" });
         var result = await new CommandProcessor(tools, planner)
             .RunAsync(original + " 2 tot 5 spelers.", today);
         if (result.Message.Contains("hoeveel spelers", StringComparison.OrdinalIgnoreCase)
             || !result.Message.Contains("speelduur")
             || result.InputExample != "Bijvoorbeeld: 60 minuten")
+        {
             throw new Exception($"Alleen de ontbrekende speelduur moet worden gevraagd: {result.Message}");
+        }
     }
     {
         var tools = new FakeTools();
         var search = new FakeGameSearch();
         var planner = new SequencePlanner(
             new Plan { Actions = [Potje()] },
-            new Plan { Question = "Wat zijn het minimumaantal spelers, maximumaantal spelers en de speelduur?",
-                Actions = [new() { Kind = "add_boardgame", Name = "Thessaloniki" }] });
+            new Plan
+            {
+                Question = "Wat zijn het minimumaantal spelers, maximumaantal spelers en de speelduur?",
+                Actions = [new() { Kind = "add_boardgame", Name = "Thessaloniki" }]
+            });
         var processor = new CommandProcessor(tools, planner, gameSearch: search);
         var first = await processor.RunAsync(original, today);
         var continued = new CommandProcessor(tools, planner, gameSearch: search,
@@ -1403,7 +1751,10 @@ async Task RunPendingFactsTests()
             pendingActions: processor.PendingActions);
         var second = await continued.RunAsync("minimaal 2, maximaal 5 en 60 minuten", today);
         if (continued.PendingCommand is not null || search.Calls != 1 || !first.Message.Contains("minimumaantal"))
+        {
             throw new Exception($"Het bestaande potje of de bronzoekstrategie ging verloren: {first.Message} / {second.Message}");
+        }
+
         Verify(tools, second, 2, 5, 60);
     }
     {
@@ -1421,7 +1772,11 @@ async Task RunPendingFactsTests()
         var planner = new SequencePlanner(new Plan { Actions = [Potje()] });
         var result = await new CommandProcessor(tools, planner, gameSearch: search)
             .RunAsync(original + " Minimaal 2, maximaal 5 spelers; ongeveer 60 minuten.", today);
-        if (search.Calls != 0 || planner.RequestCount != 1) throw new Exception("Volledige gebruikersgegevens veroorzaakten Tavily of extra planning.");
+        if (search.Calls != 0 || planner.RequestCount != 1)
+        {
+            throw new Exception("Volledige gebruikersgegevens veroorzaakten Tavily of extra planning.");
+        }
+
         Verify(tools, result, 2, 5, 60);
     }
     {
@@ -1445,9 +1800,12 @@ async Task RunSourceTests(bool includeMcp)
         var tools = new FakeTools { IncludeElDorado = false };
         var planner = new SequencePlanner(
             new Plan { Actions = [Session(typed, ["Jeroen", "Pallas"], ["Jeroen"])] },
-            new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = typed,
+            new Plan
+            {
+                Actions = [new ActionPlan { Kind = "add_boardgame", Name = typed,
                 MinPlayers = 9, MaxPlayers = 10, EstimatedMinutes = 999 },
-                Session(typed, ["Jeroen", "Pallas"], ["Jeroen"])] });
+                Session(typed, ["Jeroen", "Pallas"], ["Jeroen"])]
+            });
         var search = new FakeGameSearch(hits);
         var trace = new List<string>();
         var result = await new CommandProcessor(tools, planner, gameSearch: search, onTrace: trace.Add)
@@ -1458,7 +1816,10 @@ async Task RunSourceTests(bool includeMcp)
             || tools.LastBoardgame?.GetProperty("maxPlayers").GetInt32() != max
             || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != minutes
             || links.Any(link => !result.Message.Contains(link)))
+        {
             throw new Exception($"Bronkeuze voor {typed} faalde: {result.Message}; {string.Join(" | ", trace.Where(line => line.Contains("spelers=")))}");
+        }
+
         count++;
     }
 
@@ -1523,10 +1884,13 @@ async Task RunSourceTests(bool includeMcp)
         using var http = new HttpClient(handler);
         var tools = new FakeTools();
         tools.ExtraBoardgames.Add(new Item(20, "Ticket to Ride"));
-        var planner = new SequencePlanner(new Plan { Actions = [new ActionPlan
+        var planner = new SequencePlanner(new Plan
+        {
+            Actions = [new ActionPlan
         {
             Kind = "add_boardgame", Name = title
-        }] });
+        }]
+        });
         var result = await new CommandProcessor(tools, planner,
             gameSearch: new TavilyGameSearch(http, "mock-key"))
             .RunAsync($"Voeg {title} toe", new DateOnly(2026, 11, 17));
@@ -1537,7 +1901,10 @@ async Task RunSourceTests(bool includeMcp)
             || tools.LastBoardgame?.GetProperty("maxPlayers").GetInt32() != 3
             || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 60
             || !result.Message.Contains(publisherUrl) || planner.RequestCount != 1)
+        {
             throw new Exception($"Nordic Countries kreeg geen eenduidige uitgeversgegevens: {result.Message}; zoekopdrachten: {string.Join("; ", handler.Queries)}");
+        }
+
         count++;
     }
 
@@ -1567,23 +1934,31 @@ async Task RunSourceTests(bool includeMcp)
         ("Gelabeld aantal", "Aantal spelers: 2. Speelduur: 30 minuten."),
         ("Uitgeschreven aantal", "voor twee spelers. Speelduur: 30 minuten.")
     })
+    {
         await Registration(label, label, [
             new($"{label} | Publisher", $"https://publisher.example/{label.Replace(' ', '-').ToLowerInvariant()}", description)
         ], 2, 2, 30);
+    }
 
     {
         var tools = new FakeTools();
         var result = await new CommandProcessor(tools,
-            new SequencePlanner(new Plan { Actions = [new ActionPlan
+            new SequencePlanner(new Plan
+            {
+                Actions = [new ActionPlan
             {
                 Kind = "add_boardgame", Name = "Vrijspel", NoMaximum = true
-            }] }), gameSearch: new FakeGameSearch(new GameSearchHit("Vrijspel | Publisher",
+            }]
+            }), gameSearch: new FakeGameSearch(new GameSearchHit("Vrijspel | Publisher",
                 "https://publisher.example/vrijspel", "Minimaal 2 spelers. Geen vast maximum. Speelduur: 30 minuten.")))
             .RunAsync("Voeg Vrijspel toe met geen vast maximum", new DateOnly(2026, 11, 17));
         if (!result.Message.Contains("Vrijspel toegevoegd")
             || tools.LastBoardgame?.GetProperty("minPlayers").GetInt32() != 2
             || tools.LastBoardgame?.GetProperty("maxPlayers").ValueKind != JsonValueKind.Null)
+        {
             throw new Exception($"Los minimum kreeg toch een maximum: {result.Message}");
+        }
+
         count++;
     }
 
@@ -1597,8 +1972,11 @@ async Task RunSourceTests(bool includeMcp)
         var trace = new List<string>();
         var planner = new SequencePlanner(
             new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Onbekend" }] },
-            new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Onbekend",
-                MinPlayers = 30, MaxPlayers = 45, EstimatedMinutes = 45 }] });
+            new Plan
+            {
+                Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Onbekend",
+                MinPlayers = 30, MaxPlayers = 45, EstimatedMinutes = 45 }]
+            });
         var result = await new CommandProcessor(tools, planner, gameSearch: new FakeGameSearch(
             new GameSearchHit("Onbekend | Publisher", "https://publisher.example/onbekend", content)), onTrace: trace.Add)
             .RunAsync("Voeg Onbekend toe", new DateOnly(2026, 11, 17));
@@ -1606,7 +1984,10 @@ async Task RunSourceTests(bool includeMcp)
             || !trace.Any(line => line.Contains("minimumspelers=ontbreekt of conflicteert")
                 && line.Contains("maximumspelers=ontbreekt of conflicteert")
                 && line.Contains("speelduur=45")))
+        {
             throw new Exception($"Speelduur werd als Gemini-spelersaantal geaccepteerd: {content} / {result.Message}");
+        }
+
         count++;
     }
 
@@ -1618,7 +1999,10 @@ async Task RunSourceTests(bool includeMcp)
         using var http = new HttpClient(handler);
         var hits = await new TavilyGameSearch(http, "mock-key").SearchAsync("Paku Paku");
         if (hits.Count != 1 || handler.Queries.Count != 1)
+        {
             throw new Exception("Alternatieve BGG-titel werd afgewezen.");
+        }
+
         count++;
     }
 
@@ -1628,15 +2012,21 @@ async Task RunSourceTests(bool includeMcp)
             "https://publisher.example/monopoly", "Players: 2-8. Expect a 90-minute playtime."));
         var planner = new SequencePlanner(
             new Plan { Actions = [Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] },
-            new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly",
+            new Plan
+            {
+                Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Monopoly",
                 MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 90 },
-                Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])] });
+                Session("Monopoly", ["Jeroen", "Pallas"], ["Jeroen"])]
+            });
         var result = await new CommandProcessor(tools, planner, gameSearch: search)
             .RunAsync("Ik speelde Monopoly met Pallas; ik won.", new DateOnly(2026, 11, 11));
         if (!tools.Calls.Contains("record_game_session")
             || tools.LastBoardgame?.GetProperty("estimatedMinutes").GetInt32() != 90
             || !result.Message.Contains("publisher.example/monopoly"))
+        {
             throw new Exception($"Onderbouwde Gemini-speelduur werd genegeerd: {result.Message}");
+        }
+
         count++;
     }
 
@@ -1647,7 +2037,10 @@ async Task RunSourceTests(bool includeMcp)
             new SequencePlanner(new Plan { Actions = [Session("El Dorado", ["Jeroen", "Pallas"], ["Jeroen"])] }),
             gameSearch: search).RunAsync("Ik speelde El Dorado met Pallas; ik won.", new DateOnly(2026, 11, 11));
         if (search.Calls != 0 || !result.Message.Contains("De Zoektocht naar El Dorado geregistreerd"))
+        {
             throw new Exception($"Bestaand spel werd niet hergebruikt: {result.Message}");
+        }
+
         count++;
     }
 
@@ -1657,13 +2050,19 @@ async Task RunSourceTests(bool includeMcp)
             "https://publisher.example/cabanga", "Cabanga: 3-6 players. Playing time: 20 minutes."));
         var planner = new SequencePlanner(
             new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Cabanga", NoMaximum = true }] },
-            new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Cabanga", NoMaximum = true,
-                MinPlayers = 3, EstimatedMinutes = 20 }] });
+            new Plan
+            {
+                Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Cabanga", NoMaximum = true,
+                MinPlayers = 3, EstimatedMinutes = 20 }]
+            });
         var result = await new CommandProcessor(tools, planner, gameSearch: search)
             .RunAsync("Registreer Cabanga met minimaal 3 spelers en geen vast maximum.", new DateOnly(2026, 11, 11));
         if (tools.LastBoardgame?.GetProperty("maxPlayers").ValueKind != JsonValueKind.Null
             || !result.Message.Contains("Cabanga toegevoegd"))
+        {
             throw new Exception($"Gebruikersopgave zonder maximum werd overschreven: {result.Message}");
+        }
+
         count++;
     }
 
@@ -1675,7 +2074,10 @@ async Task RunSourceTests(bool includeMcp)
             .RunAsync("Ik speelde pacu pacu met Pallas; ik won.", new DateOnly(2026, 11, 11));
         if (planner.RequestCount != 1 || !result.Message.Contains("Welk bordspel bedoel je")
             || tools.Calls.Contains("record_game_session"))
+        {
             throw new Exception($"Dubbelzinnig spel werd niet veilig verduidelijkt: {result.Message}");
+        }
+
         count++;
     }
 
@@ -1695,7 +2097,10 @@ async Task RunSourceTests(bool includeMcp)
             || record?.GetProperty("winnerPlayerIds").EnumerateArray().Single().GetInt32() != 3
             || record?.GetProperty("expansionIds").EnumerateArray().Single().GetInt32() != 7
             || record?.GetProperty("players").EnumerateArray().Last().GetProperty("score").GetInt32() != 30)
+        {
             throw new Exception($"Vervolgrepliek, scores, winnaar of uitbreiding gingen verloren: {second.Message}");
+        }
+
         count++;
     }
 
@@ -1708,12 +2113,19 @@ async Task RunSourceTests(bool includeMcp)
                 "Players: 3-6. Playing time: 30 minutes."));
         var planner = new SequencePlanner(
             new Plan { Actions = [Session("Cabanga", ["Jeroen", "Pallas"], ["Jeroen"])] },
-            new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Cabanga",
-                MinPlayers = 3, MaxPlayers = 6, EstimatedMinutes = 30 }] });
+            new Plan
+            {
+                Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Cabanga",
+                MinPlayers = 3, MaxPlayers = 6, EstimatedMinutes = 30 }]
+            });
         var result = await new CommandProcessor(tools, planner, gameSearch: search)
             .RunAsync("Ik speelde Cabanga met Pallas; ik won.", new DateOnly(2026, 11, 11));
         if (!result.Message.Contains("speelduur") || tools.Calls.Contains("add_boardgame")
-            || planner.RequestCount != 2) throw new Exception("Onbeslist conflict of Gemini-waarde werd opgeslagen.");
+            || planner.RequestCount != 2)
+        {
+            throw new Exception("Onbeslist conflict of Gemini-waarde werd opgeslagen.");
+        }
+
         count++;
     }
 
@@ -1728,7 +2140,10 @@ async Task RunSourceTests(bool includeMcp)
         using var http = new HttpClient(handler);
         var hits = await new TavilyGameSearch(http, "mock-key").SearchAsync("Paku Paku");
         if (handler.Queries.Count != 1 || hits.Count != 1 || !hits[0].Url.Contains("publisher.example"))
+        {
             throw new Exception("Uitbreiding of Junior-editie kreeg voorrang boven het basisspel.");
+        }
+
         count++;
     }
 
@@ -1741,7 +2156,10 @@ async Task RunSourceTests(bool includeMcp)
         using var http = new HttpClient(handler);
         var hits = await new TavilyGameSearch(http, "mock-key").SearchAsync("Monopoly");
         if (handler.Queries.Count != 1 || hits.Count != 1 || !hits[0].Content.Contains("90 minutes"))
+        {
             throw new Exception("Een rijker fragment van dezelfde BGG-pagina werd genegeerd of extra gezocht.");
+        }
+
         count++;
     }
 
@@ -1758,7 +2176,11 @@ async Task RunSourceTests(bool includeMcp)
             throw new Exception("Twee BGG-edities met dezelfde titel werden samengevoegd.");
         }
         catch (Exception ex) when (ex.Message.Contains("Welke editie van Monopoly")) { }
-        if (handler.Queries.Count != 2) throw new Exception("Editie-ambiguïteit werd in latere resultaten gemist.");
+        if (handler.Queries.Count != 2)
+        {
+            throw new Exception("Editie-ambiguïteit werd in latere resultaten gemist.");
+        }
+
         count++;
     }
 
@@ -1776,7 +2198,10 @@ async Task RunSourceTests(bool includeMcp)
             || handler.Queries[1] != "1000 Bommen & Granaten! dobbelspel spelers speelduur"
             || hits.Count != 1 || !hits[0].Content.Contains("2-5 spelers")
             || !hits[0].Content.Contains("30 minuten"))
+        {
             throw new Exception("Onvolledig uitgeversfragment leidde niet tot de officiële alternatieve titel.");
+        }
+
         count++;
     }
 
@@ -1796,9 +2221,12 @@ async Task RunSourceTests(bool includeMcp)
                     "2-8 players. Playing time: 45 minutes."));
             var planner = new SequencePlanner(
                 new Plan { Actions = [Session("Cabanga", ["Jeroen", "Pallas"], ["Jeroen"])] },
-                new Plan { Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Cabanga",
+                new Plan
+                {
+                    Actions = [new ActionPlan { Kind = "add_boardgame", Name = "Cabanga",
                     MinPlayers = 2, MaxPlayers = 8, EstimatedMinutes = 45 },
-                    Session("Cabanga", ["Jeroen", "Pallas"], ["Jeroen"])] });
+                    Session("Cabanga", ["Jeroen", "Pallas"], ["Jeroen"])]
+                });
             var result = await new CommandProcessor(mcp, planner, gameSearch: search)
                 .RunAsync("Ik speelde Cabanga met Pallas; ik won.", new DateOnly(2026, 11, 11));
             var games = await mcp.CallAsync("get_boardgames");
@@ -1809,13 +2237,21 @@ async Task RunSourceTests(bool includeMcp)
                 || cabanga.GetProperty("maxPlayers").GetInt32() != 6
                 || cabanga.GetProperty("estimatedMinutes").GetInt32() != 20
                 || sessions.GetArrayLength() != 1)
+            {
                 throw new Exception($"Cabanga werd niet correct op de testdatabase geregistreerd: {result.Message}");
+            }
+
             count++;
         }
         finally
         {
             foreach (var suffix in new[] { "", "-wal", "-shm" })
-                if (File.Exists(database + suffix)) File.Delete(database + suffix);
+            {
+                if (File.Exists(database + suffix))
+                {
+                    File.Delete(database + suffix);
+                }
+            }
         }
     }
 
@@ -1828,16 +2264,22 @@ async Task RunSourceTests(bool includeMcp)
             await using var mcp = await McpTools.ConnectAsync(root, databasePath: database);
             var before = await mcp.CallAsync("get_boardgames");
             if (before.EnumerateArray().Any(game => game.GetProperty("name").GetString()!.Contains("Bommen")))
+            {
                 throw new Exception("Het proefspel stond al in de testdatabase.");
+            }
+
             var source = new GameSearchHit("1000 Bommen & Granaten! - Dobbelspel",
                 "https://www.999games.nl/product/1000-bommen-granaten/8719214424725",
                 "1000 Bommen & Granaten! Dobbelspel voor 2-5 spelers. Speelduur: 30 minuten.");
             var handler = new ScriptedTavilyHandler(_ => [source]);
             using var http = new HttpClient(handler);
-            var planner = new SequencePlanner(new Plan { Actions = [new ActionPlan
+            var planner = new SequencePlanner(new Plan
+            {
+                Actions = [new ActionPlan
             {
                 Kind = "add_boardgame", Name = "1000 bommen en granaten"
-            }] });
+            }]
+            });
             var result = await new CommandProcessor(mcp, planner,
                 gameSearch: new TavilyGameSearch(http, "mock-key"))
                 .RunAsync("Voeg 1000 bommen en granaten toe", new DateOnly(2026, 11, 17));
@@ -1848,13 +2290,21 @@ async Task RunSourceTests(bool includeMcp)
                 || saved.GetProperty("maxPlayers").GetInt32() != 5
                 || saved.GetProperty("estimatedMinutes").GetInt32() != 30
                 || !result.Message.Contains(source.Url))
+            {
                 throw new Exception($"Toevoegen op naam faalde: {result.Message}; zoekopdrachten: {string.Join("; ", handler.Queries)}");
+            }
+
             count++;
         }
         finally
         {
             foreach (var suffix in new[] { "", "-wal", "-shm" })
-                if (File.Exists(database + suffix)) File.Delete(database + suffix);
+            {
+                if (File.Exists(database + suffix))
+                {
+                    File.Delete(database + suffix);
+                }
+            }
         }
     }
 
@@ -1890,14 +2340,19 @@ async Task RunReadTests()
         if (expected.Any(text => !answer.Message.Contains(text, StringComparison.Ordinal))
             || excluded.Any(text => answer.Message.Contains(text, StringComparison.Ordinal))
             || planner.RequestCount != 1)
+        {
             throw new Exception($"Leesvraag mislukt: {question}: {answer.Message}");
+        }
     }
     var tieTools = new ReadTestTools(tieAtThird: true);
     var tieAnswer = await new CommandProcessor(tieTools,
         new SequencePlanner(new Plan { Actions = [new() { Kind = "get_leaderboard" }] }))
         .RunAsync("Welke 3 spelers hebben de meeste potjes gespeeld?", new DateOnly(2026, 11, 13));
     if (!tieAnswer.Message.Contains("Roan (3 potjes)") || !tieAnswer.Message.Contains("Wim (3 potjes)"))
+    {
         throw new Exception($"Gelijke stand op derde plaats ontbreekt: {tieAnswer.Message}");
+    }
+
     var totalsTools = new ReadTestTools(distinguishTotals: true);
     foreach (var (question, expected) in new[]
     {
@@ -1908,7 +2363,10 @@ async Task RunReadTests()
         var answer = await new CommandProcessor(totalsTools,
             new SequencePlanner(new Plan { Actions = [new() { Kind = "get_sessions" }] }))
             .RunAsync(question, new DateOnly(2026, 11, 13));
-        if (!answer.Message.Contains(expected)) throw new Exception($"Persoonlijk/totaal mislukt: {answer.Message}");
+        if (!answer.Message.Contains(expected))
+        {
+            throw new Exception($"Persoonlijk/totaal mislukt: {answer.Message}");
+        }
     }
     var personalTop = await new CommandProcessor(totalsTools,
         new SequencePlanner(new Plan { Actions = [new() { Kind = "get_play_statistics" }] }))
@@ -1916,7 +2374,10 @@ async Task RunReadTests()
     if (!personalTop.Message.Contains("El Dorado (3 potjes)")
         || personalTop.Message.Contains("El Dorado (5 potjes)")
         || !personalTop.Message.Contains("persoonlijke potjes"))
+    {
         throw new Exception($"Persoonlijke top gebruikte totale potjes: {personalTop.Message}");
+    }
+
     var timeoutPlanner = new TimeoutThenReadPlanner();
     var timeoutProcessor = new CommandProcessor(new ReadTestTools(fullCollection: true), timeoutPlanner);
     var timeout = await timeoutProcessor.RunAsync("Staat pacu pacu al in mijn collectie?", new DateOnly(2026, 11, 13));
@@ -1924,7 +2385,10 @@ async Task RunReadTests()
     if (!timeout.Message.Contains("wachttijd") || timeoutProcessor.PendingCommand is not null
         || timeoutPlanner.Commands[1] != "Hoeveel bordspellen staan er in mijn collectie?"
         || !next.Message.Contains("15 bordspellen"))
+    {
         throw new Exception($"Mislukte leesvraag bleef als context bestaan: {next.Message}");
+    }
+
     Console.WriteLine($"{cases.Length + 5} gerichte leesvraagtests geslaagd.");
 }
 
@@ -1937,7 +2401,9 @@ async Task RunGeminiRecoveryTests()
         var processor = new CommandProcessor(new FakeTools(), new GeminiPlanner(http, "mock-key"));
         var failure = await processor.RunAsync("Ik speelde Carcassonne met Pallas; Jeroen won.", date);
         if (unavailable.Calls != 3 || failure.GeminiRequests != 3 || processor.PendingCommand is null)
+        {
             throw new Exception("HTTP 503 had maximaal drie pogingen en een herstelbare registratie moeten geven.");
+        }
     }
     var timeoutHandler = new SlowHandler();
     using (var http = new HttpClient(timeoutHandler) { Timeout = TimeSpan.FromMilliseconds(20) })
@@ -1946,7 +2412,9 @@ async Task RunGeminiRecoveryTests()
         var failure = await processor.RunAsync("Staat pacu pacu al in mijn collectie?", date);
         if (timeoutHandler.Calls != 1 || failure.GeminiRequests != 1 || processor.PendingCommand is not null
             || !failure.Message.Contains("wachttijd"))
+        {
             throw new Exception($"Gemini-timeout werd niet begrensd of liet leescontext staan: {failure.Message}");
+        }
     }
     var followupPlanner = new SequencePlanner(
         new Plan { Question = "Wie heeft gewonnen?" },
@@ -1956,14 +2424,20 @@ async Task RunGeminiRecoveryTests()
     var followup = await followupProcessor.RunAsync("Pallas won", date);
     if (!followupPlanner.Commands[1].Contains("Aanvullende gegevens: Pallas won")
         || !followup.Message.Contains("geregistreerd"))
+    {
         throw new Exception($"Echte vervolgvraag verloor de registratie: {followup.Message}");
+    }
+
     var independentPlanner = new TimeoutThenReadPlanner();
     var independentProcessor = new CommandProcessor(new ReadTestTools(fullCollection: true), independentPlanner);
     await independentProcessor.RunAsync("Ik speelde Carcassonne met Pallas; Jeroen won.", date);
     var independent = await independentProcessor.RunAsync("Vertel hoeveel bordspellen staan er in mijn collectie?", date);
     if (independentPlanner.Commands[1] != "Vertel hoeveel bordspellen staan er in mijn collectie?"
         || !independent.Message.Contains("15 bordspellen"))
+    {
         throw new Exception($"Nieuwe vraag hergebruikte mislukte registratie: {independent.Message}");
+    }
+
     Console.WriteLine("4 gerichte Gemini- en contexttests geslaagd.");
 }
 
@@ -1975,276 +2449,19 @@ async Task Check(string label, Plan plan, Func<FakeTools, bool> verify, bool fai
     if (!verify(tools) || planner.Calls != 1 || result.GeminiRequests != 1
         || (failRecord && (!result.Message.Contains("Wel opgeslagen: Speler Kevin toegevoegd") || result.Message.Contains("Potje Carcassonne geregistreerd")))
         || (limit && !result.Message.Contains("limiet")) || (readOnly && !result.Message.Contains("Alleen-lezenstand")))
+    {
         throw new Exception($"Test mislukt: {label}: {result.Message}");
+    }
+
     passed++;
 }
 
 static ActionPlan Session(string game, string[] players, string[] winners, string[]? expansions = null) => new()
 {
-    Kind = "record_session", Boardgame = game, PlayedAt = "2026-11-11",
-    Players = players.Select(x => new ParticipantPlan { Name = x }).ToList(), Winners = [.. winners], Expansions = expansions is null ? [] : [.. expansions]
+    Kind = "record_session",
+    Boardgame = game,
+    PlayedAt = "2026-11-11",
+    Players = players.Select(x => new ParticipantPlan { Name = x }).ToList(),
+    Winners = [.. winners],
+    Expansions = expansions is null ? [] : [.. expansions]
 };
-
-sealed class FakePlanner(Plan plan, bool limit) : IPlanner
-{
-    public int Calls { get; private set; }
-
-    public Task<Plan> PlanAsync(string command, Catalog catalog, DateOnly today, CancellationToken ct = default)
-    {
-        Calls++;
-        return limit ? throw new InvalidOperationException("Gemini API-limiet bereikt (HTTP 429).") : Task.FromResult(plan);
-    }
-}
-
-sealed class SequencePlanner(params Plan[] plans) : IPlanner, IRequestCounter
-{
-    private readonly Queue<Plan> remaining = new(plans);
-    public List<string> Commands { get; } = [];
-    public int RequestCount => Commands.Count;
-
-    public Task<Plan> PlanAsync(string command, Catalog catalog, DateOnly today, CancellationToken ct = default)
-    {
-        Commands.Add(command);
-        return Task.FromResult(remaining.Dequeue());
-    }
-}
-
-sealed class TimeoutThenReadPlanner : IPlanner, IRequestCounter
-{
-    public List<string> Commands { get; } = [];
-    public int RequestCount => Commands.Count;
-    public Task<Plan> PlanAsync(string command, Catalog catalog, DateOnly today, CancellationToken ct = default)
-    {
-        Commands.Add(command);
-        return Commands.Count == 1
-            ? Task.FromException<Plan>(new InvalidOperationException("Gemini reageerde niet binnen de wachttijd."))
-            : Task.FromResult(new Plan { Actions = [new() { Kind = "get_boardgames" }] });
-    }
-}
-
-sealed class ReadTestTools(bool tieAtThird = false, bool distinguishTotals = false, bool fullCollection = false) : IMeepleTools
-{
-    private static readonly object[] Sessions =
-    [
-        Row(20, (2, false), (3, true)), Row(20, (2, false), (3, true), (6, false)),
-        Row(20, (2, false), (3, true), (6, false)), Row(10, (2, false), (3, true), (6, false)),
-        Row(10, (2, false), (3, true), (11, false)), Row(1, (2, false), (11, false))
-    ];
-
-    public Task<JsonElement> CallAsync(string tool, object? arguments = null, CancellationToken ct = default)
-    {
-        var args = arguments is null ? JsonSerializer.SerializeToElement(new { }) : JsonSerializer.SerializeToElement(arguments);
-        var boardGameId = args.TryGetProperty("boardGameId", out var id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : (int?)null;
-        object value = tool switch
-        {
-            "get_my_account" => new { username = "jeroen", playerId = 2, playerName = "Jeroen" },
-            "get_boardgames" => new[] { new { id = 1, name = "Carcassonne" }, new { id = 10, name = "De Zoektocht naar El Dorado" }, new { id = 20, name = "Paku Paku" } }
-                .Concat(fullCollection ? Enumerable.Range(30, 12).Select(id => new { id, name = $"Testspel {id}" }) : []).ToArray(),
-            "get_players" => new[] { new { id = 2, name = "Jeroen" }, new { id = 3, name = "Pallas" }, new { id = 6, name = "Roan" }, new { id = 11, name = "Wim" } },
-            "get_game_expansions" => Array.Empty<object>(),
-            "get_game_sessions" => (tieAtThird ? Sessions.Append(Row(1, (11, true))) : Sessions)
-                .Concat(distinguishTotals ? new[] { Row(10, (2, false), (3, true)), Row(10, (3, true), (11, false)), Row(10, (3, true), (6, false)) } : [])
-                .Where(row => boardGameId is null || JsonSerializer.SerializeToElement(row).GetProperty("boardGameId").GetInt32() == boardGameId).ToArray(),
-            "get_player_statistics" => new[] { new { playerId = 3, playerName = "Pallas", plays = 13, wins = 8, winPercentage = 100.0 * 8 / 13 } },
-            _ => throw new Exception($"Onverwachte MCP-aanroep: {tool}")
-        };
-        return Task.FromResult(JsonSerializer.SerializeToElement(value));
-    }
-
-    private static object Row(int boardGameId, params (int Id, bool Win)[] players) => new
-    {
-        boardGameId,
-        players = players.Select(player => new { playerId = player.Id, isWinner = player.Win }).ToArray()
-    };
-}
-
-sealed class FakeTools : IMeepleTools
-{
-    public string SelfPlayerName { get; set; } = "Jeroen";
-    public bool CarcassonneOwned { get; set; } = true;
-    public string? CatalogBoardgameName { get; set; }
-    public List<string> Calls { get; } = [];
-    public JsonElement? LastRecord { get; private set; }
-    public JsonElement? LastBoardgame { get; private set; }
-    public JsonElement? LastBoardgameMutation { get; private set; }
-    public List<int> BoardgameMutationIds { get; } = [];
-    public bool FailRecord { get; set; }
-    public bool ExistingSession { get; set; }
-    public bool IncludeElDorado { get; set; } = true;
-    public List<Item> ExtraBoardgames { get; } = [];
-    public Task<JsonElement> CallAsync(string tool, object? arguments = null, CancellationToken ct = default)
-    {
-        Calls.Add(tool);
-        var args = arguments is null ? JsonDocument.Parse("{}").RootElement : JsonSerializer.SerializeToElement(arguments);
-        object response = tool switch
-        {
-            "get_my_account" => new { username = SelfPlayerName.ToLowerInvariant(), playerId = SelfPlayerName == "Bert" ? 13 : 2, playerName = SelfPlayerName },
-            "find_boardgame_in_catalog" => CatalogBoardgameName is not null
-                && string.Equals(args.GetProperty("name").GetString(), CatalogBoardgameName, StringComparison.OrdinalIgnoreCase)
-                    ? new { id = 25, name = CatalogBoardgameName, minPlayers = 2, maxPlayers = (int?)4, estimatedMinutes = 30 }
-                    : null!,
-            "get_boardgames" => (IncludeElDorado
-                ? new[] { new { id = 1, name = "Carcassonne", isOwned = CarcassonneOwned }, new { id = 8, name = "Munchkin", isOwned = true }, new { id = 10, name = "De Zoektocht naar El Dorado", isOwned = true } }
-                : new[] { new { id = 1, name = "Carcassonne", isOwned = CarcassonneOwned }, new { id = 8, name = "Munchkin", isOwned = true } })
-                .Concat(ExtraBoardgames.Select(game => new { id = game.Id, name = game.Name, isOwned = game.IsOwned })).ToArray(),
-            "get_players" => new[] { new { id = 2, name = "Jeroen" }, new { id = 3, name = "Pallas" }, new { id = 6, name = "Roan" }, new { id = 11, name = "Wim" }, new { id = 12, name = "Nick" }, new { id = 13, name = "Bert" } },
-            "get_game_expansions" => new[] { new { id = 7, name = "De Rivier", boardGameId = 1 } },
-            "get_game_sessions" => ExistingSession
-                ? new object[] { new { boardGameId = 1, playedAt = "2026-11-11", players = new[] { new { playerId = 2 }, new { playerId = 3 } } } }
-                : Array.Empty<object>(),
-            "add_player" => new { id = 4, name = args.GetProperty("name").GetString() },
-            "add_boardgame" => new { id = 5, name = args.GetProperty("name").GetString() },
-            "add_existing_boardgame_to_collection" => new { id = 25, name = args.GetProperty("name").GetString() },
-            "add_game_expansion" => new { id = 10, name = args.GetProperty("name").GetString() },
-            "record_game_session" => new { id = 9 },
-            _ => new { id = 10, name = "Uitbreiding" }
-        };
-        if (tool == "record_game_session")
-        {
-            if (FailRecord) throw new InvalidOperationException("MCP schrijffout");
-            LastRecord = args;
-        }
-        if (tool == "add_boardgame") LastBoardgame = args;
-        if (tool is "update_boardgame" or "delete_boardgame") LastBoardgameMutation = args;
-        if (tool is "update_boardgame" or "delete_boardgame") BoardgameMutationIds.Add(args.GetProperty("id").GetInt32());
-        return Task.FromResult(JsonSerializer.SerializeToElement(response));
-    }
-}
-
-sealed class LimitHandler : HttpMessageHandler
-{
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests));
-}
-
-sealed class SlowHandler : HttpMessageHandler
-{
-    public int Calls { get; private set; }
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        Calls++;
-        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-        throw new Exception("Niet bereikbaar na annulering.");
-    }
-}
-
-sealed class UnavailableHandler : HttpMessageHandler
-{
-    public int Calls { get; private set; }
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        Calls++;
-        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
-    }
-}
-
-sealed class RecoveringHandler : HttpMessageHandler
-{
-    public int Calls { get; private set; }
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        Calls++;
-        if (Calls < 3) return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
-        var plan = JsonSerializer.Serialize(new Plan { Actions = [new ActionPlan { Kind = "record_session", Boardgame = "Carcassonne", PlayedAt = "2026-11-11", Players = [new() { Name = "Jeroen" }, new() { Name = "Pallas" }], Winners = ["Jeroen"] }] });
-        var response = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":" + JsonSerializer.Serialize(plan) + "}]}}]}";
-        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(response) });
-    }
-}
-
-sealed class FakeGameSearch(params GameSearchHit[] hits) : IGameSearch
-{
-    public int Calls { get; private set; }
-    public IReadOnlyCollection<string>? LastMissing { get; private set; }
-    public Task<IReadOnlyList<GameSearchHit>> SearchAsync(string game, IReadOnlyCollection<string> missingFacts, CancellationToken ct = default)
-    {
-        LastMissing = missingFacts;
-        return SearchAsync(game, ct);
-    }
-    public Task<IReadOnlyList<GameSearchHit>> SearchAsync(string game, CancellationToken ct = default)
-    {
-        Calls++;
-        return Task.FromResult<IReadOnlyList<GameSearchHit>>(hits);
-    }
-}
-
-sealed class TavilyHandler : HttpMessageHandler
-{
-    public int Calls { get; private set; }
-    public string? LastQuery { get; private set; }
-    public bool TooManyRequests { get; set; }
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        Calls++;
-        if (request.RequestUri?.AbsoluteUri != "https://api.tavily.com/search"
-            || request.Headers.Authorization?.Scheme != "Bearer"
-            || request.Headers.Authorization.Parameter != "mock-key") throw new Exception("Onjuist Tavily-endpoint of authenticatie.");
-        using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
-        LastQuery = body.RootElement.GetProperty("query").GetString();
-        if (body.RootElement.GetProperty("search_depth").GetString() != "basic"
-            || body.RootElement.GetProperty("include_answer").GetBoolean()
-            || body.RootElement.GetProperty("include_raw_content").GetBoolean()
-            || body.RootElement.GetProperty("auto_parameters").GetBoolean())
-            throw new Exception("Tavily gebruikt meer dan de gratis basic Search-functie.");
-        if (TooManyRequests) return new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests);
-        return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-        {
-            Content = new StringContent("{\"results\":[{\"title\":\"FreakyTown publisher homepage\",\"url\":\"https://publisher.example/\",\"content\":\"FreakyTown 2-4 players, 45 minutes\"},{\"title\":\"FreakyTown\",\"url\":\"https://publisher.example/freakytown\",\"content\":\"FreakyTown 2-4 players, 45 minutes\"}]}")
-        };
-    }
-}
-
-sealed class ScriptedTavilyHandler(Func<string, GameSearchHit[]> results) : HttpMessageHandler
-{
-    public List<string> Queries { get; } = [];
-
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        if (request.RequestUri?.AbsolutePath == "/extract")
-            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-                { Content = new StringContent("{\"results\":[]}") };
-        using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
-        var query = body.RootElement.GetProperty("query").GetString()!;
-        Queries.Add(query);
-        var payload = JsonSerializer.Serialize(new { results = results(query).Select(hit => new
-        {
-            title = hit.Title, url = hit.Url, content = hit.Content
-        }) });
-        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(payload) };
-    }
-}
-
-sealed class ProductPageHandler(string name, string url, string snippet, string page) : HttpMessageHandler
-{
-    public int SearchCalls { get; private set; }
-    public int ExtractCalls { get; private set; }
-
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-    {
-        object payload;
-        if (request.RequestUri?.AbsolutePath == "/search")
-        {
-            SearchCalls++;
-            payload = new { results = new[] { new { title = name, url, content = snippet } } };
-        }
-        else if (request.RequestUri?.AbsolutePath == "/extract")
-        {
-            ExtractCalls++;
-            payload = new { results = new[] { new { url, raw_content = page } } };
-        }
-        else throw new Exception("Onverwacht Tavily-endpoint.");
-        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-            { Content = new StringContent(JsonSerializer.Serialize(payload)) });
-    }
-}
-
-sealed class PlanHandler : HttpMessageHandler
-{
-    public int Calls { get; private set; }
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        if (!request.RequestUri!.AbsoluteUri.Contains("gemini-3.5-flash-lite")) throw new Exception("Het Gemini-model is gewijzigd.");
-        Calls++;
-        var response = JsonSerializer.Serialize(new { candidates = new[] { new { content = new { parts = new[] { new { text = "{\"question\":null,\"actions\":[]}" } } } } } });
-        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(response) });
-    }
-}

@@ -46,7 +46,10 @@ internal static class BoardgameCoverCandidateFilter
     internal static bool HasPlainBackground(byte[] bytes)
     {
         if (BoardgamePhotoService.DetectContentType(bytes) is not ("image/jpeg" or "image/png"))
+        {
             return false;
+        }
+
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
@@ -54,7 +57,10 @@ internal static class BoardgameCoverCandidateFilter
             if (info is not { } dimensions || dimensions.Width < 240 || dimensions.Height < 240
                 || (long)dimensions.Width * dimensions.Height > 8_000_000
                 || Math.Max(dimensions.Width, dimensions.Height) > 2 * Math.Min(dimensions.Width, dimensions.Height))
+            {
                 return false;
+            }
+
             stream.Position = 0;
             var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
             var samples = new List<(byte R, byte G, byte B)>();

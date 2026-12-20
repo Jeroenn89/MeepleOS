@@ -17,7 +17,9 @@ public sealed class PlayerRepository(IDbContextFactory<MeepleDbContext> dbFactor
             .FirstOrDefaultAsync(x => x.NormalizedName == normalizedName &&
                 db.AccountPlayers.Any(a => a.AccountId == accountId && a.PlayerId == x.Id));
         if (existing is not null)
+        {
             return new(existing.Id, existing.Name);
+        }
 
         var player = new Player { Name = name, NormalizedName = normalizedName };
         db.Players.Add(player);
@@ -27,7 +29,10 @@ public sealed class PlayerRepository(IDbContextFactory<MeepleDbContext> dbFactor
         {
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) { throw new InvalidOperationException("De speler kon niet worden opgeslagen.", ex); }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException("De speler kon niet worden opgeslagen.", ex);
+        }
 
         return new(player.Id, player.Name);
     }
@@ -70,14 +75,21 @@ public sealed class PlayerRepository(IDbContextFactory<MeepleDbContext> dbFactor
         var player = await db.Players.SingleOrDefaultAsync(x => x.Id == id &&
             db.AccountPlayers.Any(a => a.AccountId == accountId && a.PlayerId == x.Id));
         if (player is null)
+        {
             return null;
+        }
+
         if ((player.AccountId is not null && player.AccountId != accountId) ||
             (player.AccountId is null && await db.AccountPlayers.AnyAsync(x => x.PlayerId == id && x.AccountId != accountId)))
+        {
             throw new InvalidOperationException("Deze speler is gekoppeld aan een ander account.");
+        }
 
         if (await db.Players.AnyAsync(x => x.NormalizedName == normalizedName && x.Id != id &&
             db.AccountPlayers.Any(a => a.AccountId == accountId && a.PlayerId == x.Id)))
+        {
             throw new ArgumentException("Er bestaat al een speler met deze naam.", nameof(name));
+        }
 
         player.Name = name;
         player.NormalizedName = normalizedName;
@@ -98,7 +110,11 @@ public sealed class PlayerRepository(IDbContextFactory<MeepleDbContext> dbFactor
     {
         var accountId = await account.GetAccountIdAsync();
         await using var db = await dbFactory.CreateDbContextAsync();
-        if (!await db.AccountPlayers.AnyAsync(x => x.AccountId == accountId && x.PlayerId == id)) return false;
+        if (!await db.AccountPlayers.AnyAsync(x => x.AccountId == accountId && x.PlayerId == id))
+        {
+            return false;
+        }
+
         return await db.SessionPlayers.AnyAsync(x => x.PlayerId == id);
     }
 
@@ -109,15 +125,25 @@ public sealed class PlayerRepository(IDbContextFactory<MeepleDbContext> dbFactor
         var player = await db.Players.SingleOrDefaultAsync(x => x.Id == id &&
             db.AccountPlayers.Any(a => a.AccountId == accountId && a.PlayerId == x.Id));
         if (player is null)
+        {
             return false;
+        }
 
         if (await db.SessionPlayers.AnyAsync(x => x.PlayerId == id))
+        {
             throw new InvalidOperationException("Deze speler kan niet worden verwijderd: de speler komt voor in gespeelde potjes.");
+        }
 
         db.AccountPlayers.Remove(await db.AccountPlayers.SingleAsync(x => x.AccountId == accountId && x.PlayerId == id));
-        if (player.AccountId == accountId) player.AccountId = null;
+        if (player.AccountId == accountId)
+        {
+            player.AccountId = null;
+        }
+
         if (!await db.AccountPlayers.AnyAsync(x => x.PlayerId == id && x.AccountId != accountId))
+        {
             db.Players.Remove(player);
+        }
 
         try
         {

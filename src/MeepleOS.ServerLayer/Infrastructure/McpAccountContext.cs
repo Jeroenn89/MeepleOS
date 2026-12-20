@@ -13,7 +13,10 @@ public sealed class McpAccountContext(string token, ITimeLimitedDataProtector pr
         var payload = McpAuthPayload.Parse(protector.Unprotect(token));
         await using var db = await dbFactory.CreateDbContextAsync();
         if (!await db.Users.AnyAsync(user => user.Id == payload.AccountId && user.SecurityStamp == payload.SecurityStamp))
+        {
             throw new UnauthorizedAccessException("De MCP-accounttoken is niet meer geldig.");
+        }
+
         return payload.AccountId;
     }
 }
