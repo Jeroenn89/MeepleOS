@@ -655,6 +655,8 @@ h3 {
     gap: 1rem;
     margin: 1.5rem 0 2rem;
 }
+.play-duration-picker { display: block; min-width: 0; max-width: 16rem; }
+.sessions-filters .play-duration-picker, .statistics-filters .play-duration-picker { max-width: none; }
 .sessions-filters > label { min-width: 0; }
 .sessions-notes-filter { display: flex; align-items: center; gap: .55rem; min-height: 46px; align-self: end; }
 .sessions-notes-filter input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }

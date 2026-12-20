@@ -1,0 +1,18 @@
+<label class="play-duration-picker">
+    Speelduur
+    <select value="@Value" @onchange="OnChange" aria-label="Filter op speelduur">
+        <option value="All">Alle spellen</option>
+        <option value="Short">Kort</option>
+        <option value="Medium">Middel</option>
+        <option value="Long">Lang</option>
+    </select>
+</label>
+
+@code {
+    [Parameter] public PlayDurationCategory Value { get; set; }
+    [Parameter] public EventCallback<PlayDurationCategory> ValueChanged { get; set; }
+
+    private Task OnChange(ChangeEventArgs args) => ValueChanged.InvokeAsync(
+        Enum.TryParse<PlayDurationCategory>(args.Value?.ToString(), out var category)
+            ? category : PlayDurationCategory.All);
+}

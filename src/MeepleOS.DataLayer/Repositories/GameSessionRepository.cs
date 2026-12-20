@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MeepleOS.DataLayer.Repositories;
 
-public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbFactory, IAccountContext account) : IGameSessionRepository
+public sealed partial class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbFactory, IAccountContext account) : IGameSessionRepository
 {
     public async Task<bool> GetLowestScoreWinsAsync(int boardGameId)
     {
@@ -50,51 +50,6 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
         var ids = expansionIds.ToArray();
         return (await db.GameExpansions.Where(x => x.BoardGameId == boardGameId && ids.Contains(x.Id))
             .Select(x => x.Id).ToListAsync()).ToHashSet();
-    }
-
-    public async Task<GameSessionResult> AddAsync(int boardGameId, DateOnly playedAt, string? notes,
-        IReadOnlyList<SessionPlayerInput> players, IReadOnlySet<int> winnerPlayerIds,
-        IReadOnlyCollection<int> expansionIds)
-    {
-        var accountId = await account.GetAccountIdAsync();
-        await using var db = await dbFactory.CreateDbContextAsync();
-        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
-            && !await db.SessionPlayers.AnyAsync(x => x.Player.AccountId == accountId && x.GameSession.BoardGameId == boardGameId))
-            throw new UnauthorizedAccessException("Het bordspel is niet beschikbaar.");
-        var playerIds = players.Select(x => x.PlayerId).ToArray();
-        if (await db.AccountPlayers.CountAsync(x => x.AccountId == accountId && playerIds.Contains(x.PlayerId)) != playerIds.Length)
-            throw new UnauthorizedAccessException("Een of meer spelers zijn niet beschikbaar.");
-        var expansionIdArray = expansionIds.ToArray();
-        if (await db.GameExpansions.CountAsync(x => x.BoardGameId == boardGameId && expansionIdArray.Contains(x.Id))
-            != expansionIdArray.Length)
-            throw new ArgumentException("Een of meer uitbreidingen horen niet bij dit bordspel.", nameof(expansionIds));
-        var session = new GameSession
-        {
-            BoardGameId = boardGameId,
-            PlayedAt = playedAt,
-            Notes = notes,
-            CreatedByAccountId = accountId,
-            Players = players.Select(x => new SessionPlayer
-            {
-                PlayerId = x.PlayerId,
-                Score = x.Score,
-                Position = x.Position,
-                IsWinner = winnerPlayerIds.Contains(x.PlayerId)
-            }).ToList(),
-            Expansions = expansionIds.Select(id => new GameSessionExpansion { GameExpansionId = id }).ToList()
-        };
-
-        db.GameSessions.Add(session);
-        db.AccountGameSessions.Add(new AccountGameSession { AccountId = accountId, GameSession = session });
-        var linkedAccounts = await db.Players.Where(x => playerIds.Contains(x.Id) && x.AccountId != null)
-            .Select(x => x.AccountId!).Distinct().ToListAsync();
-        var otherAccounts = linkedAccounts.Where(x => x != accountId).ToArray();
-        foreach (var linkedId in otherAccounts)
-            db.AccountGameSessions.Add(new AccountGameSession { AccountId = linkedId, GameSession = session });
-        await LinkPlayersAsync(db, otherAccounts, playerIds);
-        await db.SaveChangesAsync();
-
-        return await GetByIdAsync(db, session.Id);
     }
 
     public async Task<List<GameSessionResult>> GetAllAsync(int? boardGameId, int? playerId,
@@ -176,110 +131,6 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
             .SingleOrDefaultAsync();
     }
 
-    public async Task<GameSessionResult?> UpdateNotesAsync(int id, string? notes)
-    {
-        var accountId = await account.GetAccountIdAsync();
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var updated = await AccessibleSessions(db, accountId).Where(x => x.Id == id)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Notes, notes));
-        return updated == 0 ? null : await GetByIdAsync(db, id);
-    }
-
-    public async Task<GameSessionResult?> UpdateExpansionsAsync(int id, IReadOnlyCollection<int> expansionIds)
-    {
-        var accountId = await account.GetAccountIdAsync();
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var session = await AccessibleSessions(db, accountId).Include(x => x.Expansions)
-            .SingleOrDefaultAsync(x => x.Id == id);
-        if (session is null) return null;
-
-        var requested = expansionIds.ToHashSet();
-        if (await db.GameExpansions.CountAsync(x => x.BoardGameId == session.BoardGameId && requested.Contains(x.Id)) != requested.Count)
-            throw new ArgumentException("Een of meer uitbreidingen horen niet bij dit bordspel.", nameof(expansionIds));
-
-        db.GameSessionExpansions.RemoveRange(session.Expansions.Where(x => !requested.Contains(x.GameExpansionId)));
-        var linked = session.Expansions.Select(x => x.GameExpansionId).ToHashSet();
-        foreach (var expansionId in requested.Except(linked))
-            db.GameSessionExpansions.Add(new GameSessionExpansion { GameSessionId = id, GameExpansionId = expansionId });
-        await db.SaveChangesAsync();
-        return await GetByIdAsync(db, id);
-    }
-
-    public async Task<GameSessionResult?> UpdateAsync(int id, int boardGameId, DateOnly playedAt, string? notes,
-        IReadOnlyList<SessionPlayerInput> players, IReadOnlySet<int> winnerPlayerIds,
-        IReadOnlyCollection<int> expansionIds)
-    {
-        var accountId = await account.GetAccountIdAsync();
-        await using var db = await dbFactory.CreateDbContextAsync();
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        var session = await AccessibleSessions(db, accountId).Include(x => x.Players).Include(x => x.Expansions)
-            .SingleOrDefaultAsync(x => x.Id == id);
-
-        if (session is null)
-            return null;
-
-        if (!await db.AccountBoardgames.AnyAsync(x => x.AccountId == accountId && x.BoardGameId == boardGameId)
-            && !await db.SessionPlayers.AnyAsync(x => x.Player.AccountId == accountId && x.GameSession.BoardGameId == boardGameId))
-            throw new ArgumentException("Het bordspel bestaat niet.", nameof(boardGameId));
-
-        var ids = players.Select(x => x.PlayerId).ToArray();
-        if (await db.AccountPlayers.CountAsync(x => x.AccountId == accountId && ids.Contains(x.PlayerId)) != ids.Length)
-            throw new ArgumentException("Een of meer deelnemers bestaan niet.", nameof(players));
-
-        var expansionIdArray = expansionIds.ToArray();
-        if (await db.GameExpansions.CountAsync(x => x.BoardGameId == boardGameId && expansionIdArray.Contains(x.Id))
-            != expansionIdArray.Length)
-            throw new ArgumentException("Een of meer uitbreidingen horen niet bij dit bordspel.", nameof(expansionIds));
-
-        session.BoardGameId = boardGameId;
-        session.PlayedAt = playedAt;
-        session.Notes = notes;
-        db.SessionPlayers.RemoveRange(session.Players);
-        db.GameSessionExpansions.RemoveRange(session.Expansions);
-        await db.SaveChangesAsync();
-
-        session.Players = players.Select(x => new SessionPlayer
-        {
-            PlayerId = x.PlayerId,
-            Score = x.Score,
-            Position = x.Position,
-            IsWinner = winnerPlayerIds.Contains(x.PlayerId)
-        }).ToList();
-        session.Expansions = expansionIds.Select(expansionId => new GameSessionExpansion
-        {
-            GameExpansionId = expansionId
-        }).ToList();
-        var linkedAccountIds = (await db.Players.Where(x => ids.Contains(x.Id) && x.AccountId != null)
-            .Select(x => x.AccountId!).Distinct().ToListAsync()).ToHashSet();
-        if (session.CreatedByAccountId is { } creatorId)
-            linkedAccountIds.Add(creatorId);
-        var existingLinks = await db.AccountGameSessions.Where(x => x.GameSessionId == id).ToListAsync();
-        var existingAccountIds = existingLinks.Select(x => x.AccountId).ToHashSet();
-        db.AccountGameSessions.RemoveRange(existingLinks.Where(x => !linkedAccountIds.Contains(x.AccountId)));
-        foreach (var linkedId in linkedAccountIds.Where(x => !existingAccountIds.Contains(x)))
-            db.AccountGameSessions.Add(new AccountGameSession { AccountId = linkedId, GameSessionId = id });
-        await LinkPlayersAsync(db, linkedAccountIds, ids);
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
-
-        return await GetByIdAsync(db, id);
-    }
-
-    public async Task<bool> DeleteAsync(int id)
-    {
-        var accountId = await account.GetAccountIdAsync();
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var session = await db.GameSessions.SingleOrDefaultAsync(x => x.Id == id && x.CreatedByAccountId == accountId);
-
-        if (session is null)
-            return false;
-
-        db.GameSessions.Remove(session);
-        await db.SaveChangesAsync();
-
-        return true;
-    }
-
     private static IQueryable<GameSession> AccessibleSessions(MeepleDbContext db, string accountId) =>
         db.GameSessions.Where(x => x.CreatedByAccountId == accountId ||
             (db.AccountGameSessions.Any(a => a.AccountId == accountId && a.GameSessionId == x.Id) &&
@@ -301,15 +152,21 @@ public sealed class GameSessionRepository(IDbContextFactory<MeepleDbContext> dbF
     }
 
     private static readonly Expression<Func<GameSession, GameSessionResult>> SessionResultProjection =
-        x => new GameSessionResult(x.Id, x.BoardGameId, x.BoardGame.Name,
-            x.PlayedAt, x.Notes, x.Players.OrderBy(p => p.Position == null)
-                .ThenBy(p => p.Position)
-                .ThenByDescending(p => p.Score * (p.GameSession.BoardGame.LowestScoreWins ? -1 : 1)).ThenBy(p => p.Id)
-                .Select(p => new SessionPlayerResult(p.Id, p.PlayerId, p.Player.Name,
-                    p.Score, p.Position, p.IsWinner)).ToList(),
-            x.Expansions.OrderBy(e => e.GameExpansionId)
-                .Select(e => new GameExpansionResult(e.GameExpansion.Id, e.GameExpansion.BoardGameId,
-                    e.GameExpansion.BoardGame.Name, e.GameExpansion.Name, e.GameExpansion.Description)).ToList());
+        session => new GameSessionResult(session.Id, session.BoardGameId, session.BoardGame.Name,
+            session.PlayedAt, session.Notes,
+            session.Players.OrderBy(participant => participant.Position == null)
+                .ThenBy(participant => participant.Position)
+                .ThenByDescending(participant => participant.Score *
+                    (participant.GameSession.BoardGame.LowestScoreWins ? -1 : 1))
+                .ThenBy(participant => participant.Id)
+                .Select(participant => new SessionPlayerResult(participant.Id, participant.PlayerId,
+                    participant.Player.Name, participant.Score, participant.Position, participant.IsWinner))
+                .ToList(),
+            session.Expansions.OrderBy(expansion => expansion.GameExpansionId)
+                .Select(expansion => new GameExpansionResult(expansion.GameExpansion.Id,
+                    expansion.GameExpansion.BoardGameId, expansion.GameExpansion.BoardGame.Name,
+                    expansion.GameExpansion.Name, expansion.GameExpansion.Description))
+                .ToList());
 
     private static async Task<GameSessionResult> GetByIdAsync(MeepleDbContext db, int id) =>
         await db.GameSessions

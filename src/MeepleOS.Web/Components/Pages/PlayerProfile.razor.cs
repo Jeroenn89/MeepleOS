@@ -22,6 +22,9 @@ public partial class PlayerProfile
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private ILogger<PlayerProfile> Logger { get; set; } = null!;
     private List<GameSessionResult> history = [];
+    private List<GameSessionResult> allHistory = [];
+    private Dictionary<int, int> minutesByGame = [];
+    private PlayDurationCategory durationCategory;
     private List<GameSessionResult> scoredSessions = [];
     private List<ChartItem> gameBars = [];
     private List<RivalryResult> rivalries = [];
@@ -29,8 +32,8 @@ public partial class PlayerProfile
     private int wins;
     private double percentage;
 
-    private static string RivalrySessionsLink(int playerId, int rivalPlayerId) =>
-        $"/sessions?playerId={playerId}&withPlayerId={rivalPlayerId}";
+    private string RivalrySessionsLink(int playerId, int rivalPlayerId) =>
+        $"/sessions?playerId={playerId}&withPlayerId={rivalPlayerId}&duration={durationCategory}";
 
     private List<RivalryResult> VisibleRivalries => string.IsNullOrWhiteSpace(rivalSearch)
         ? rivalries.Take(5).ToList()
@@ -46,9 +49,23 @@ public partial class PlayerProfile
         photoUrl = photoIds.Contains(Id) ? $"/players/photo/{Id}" : null;
         photoMessage = null;
 
-        history = (await Sessions.GetAllAsync(playerId: Id))
+        allHistory = (await Sessions.GetAllAsync(playerId: Id))
             .OrderByDescending(session => session.PlayedAt).ThenByDescending(session => session.Id).ToList();
-        gamePhotoIds = history.Count == 0 ? [] : await GamePhotos.GetAvailableEffectiveGameIdsAsync();
+        minutesByGame = (await Games.GetAllAsync()).ToDictionary(game => game.Id, game => game.EstimatedMinutes);
+        gamePhotoIds = allHistory.Count == 0 ? [] : await GamePhotos.GetAvailableEffectiveGameIdsAsync();
+        Recalculate();
+    }
+
+    [Inject] private BoardgameService Games { get; set; } = null!;
+    private void OnDurationChanged(PlayDurationCategory category)
+    {
+        durationCategory = category;
+        Recalculate();
+    }
+
+    private void Recalculate()
+    {
+        history = PlayDurationFilter.Apply(allHistory, minutesByGame, durationCategory);
         rivalries = RivalryCalculator.Calculate(Id, history);
         rivalSearch = "";
         scoredSessions = history.Where(session => session.Players.Any(participant => participant.PlayerId == Id && participant.Score.HasValue)).ToList();

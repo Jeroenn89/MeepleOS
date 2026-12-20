@@ -11,6 +11,44 @@ var path = Path.Combine(Path.GetTempPath(), $"meepleos-webflows-{Guid.NewGuid():
 var migrationPath = Path.Combine(Path.GetTempPath(), $"meepleos-expansion-ownership-{Guid.NewGuid():N}.db");
 try
 {
+    Check(PlayDurationFilter.Matches(15, PlayDurationCategory.Short)
+        && PlayDurationFilter.Matches(29, PlayDurationCategory.Short)
+        && !PlayDurationFilter.Matches(30, PlayDurationCategory.Short)
+        && PlayDurationFilter.Matches(30, PlayDurationCategory.Medium)
+        && PlayDurationFilter.Matches(31, PlayDurationCategory.Medium)
+        && PlayDurationFilter.Matches(59, PlayDurationCategory.Medium)
+        && !PlayDurationFilter.Matches(60, PlayDurationCategory.Medium)
+        && PlayDurationFilter.Matches(60, PlayDurationCategory.Long)
+        && PlayDurationFilter.Matches(90, PlayDurationCategory.Long)
+        && PlayDurationFilter.Matches(91, PlayDurationCategory.Long)
+        && !PlayDurationFilter.Matches(0, PlayDurationCategory.Short)
+        && PlayDurationFilter.Matches(null, PlayDurationCategory.All)
+        && !PlayDurationFilter.Matches(null, PlayDurationCategory.Long),
+        "speelduurcategorieën hanteren de juiste grenzen en onbekende duur");
+    var durationSessions = new List<GameSessionResult>
+    {
+        new(1, 1, "Kort spel", new DateOnly(2026, 1, 1), null,
+            [new(1, 1, "Jeroen", null, null, true), new(2, 2, "Roan", null, null, false)], []),
+        new(2, 2, "Lang spel", new DateOnly(2026, 1, 2), null,
+            [new(3, 1, "Jeroen", null, null, false), new(4, 2, "Roan", null, null, true)], []),
+        new(3, 3, "Onbekend", new DateOnly(2026, 1, 3), null,
+            [new(5, 1, "Jeroen", null, null, true)], [])
+    };
+    var durations = new Dictionary<int, int> { [1] = 29, [2] = 60 };
+    var shortSessions = PlayDurationFilter.Apply(durationSessions, durations, PlayDurationCategory.Short);
+    Check(PlayDurationFilter.Apply(durationSessions, durations, PlayDurationCategory.All).Count == 3
+        && shortSessions.Select(session => session.Id).SequenceEqual([1])
+        && PlayDurationFilter.Apply(durationSessions, durations, PlayDurationCategory.Long)
+            .Select(session => session.Id).SequenceEqual([2]),
+        "alle potjes blijven zichtbaar zonder duurfilter en onbekende duur valt buiten categorieën");
+    var shortRivalry = RivalryCalculator.Calculate(1, shortSessions).Single();
+    Check(shortRivalry.SharedPlays == 1 && shortRivalry.PlayerWins == 1 && shortRivalry.RivalWins == 0,
+        "rivaliteit gebruikt uitsluitend potjes in de geselecteerde categorie");
+    var shortStatistics = StatisticsService.CalculateFilteredStatistics(shortSessions,
+        [new PlayerResult(1, "Jeroen"), new PlayerResult(2, "Roan")], null, "month");
+    Check(shortStatistics.TotalPlays == 1 && shortStatistics.Wins == 1
+        && shortStatistics.MostPlayedBoardgames.Single().BoardGameId == 1,
+        "statistieken gebruiken uitsluitend gefilterde potjes");
     var migrationOptions = new DbContextOptionsBuilder<MeepleDbContext>()
         .UseSqlite($"Data Source={migrationPath}").Options;
     await using (var db = new MeepleDbContext(migrationOptions))

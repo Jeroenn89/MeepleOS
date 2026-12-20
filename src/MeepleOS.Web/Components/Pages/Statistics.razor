@@ -19,6 +19,7 @@
         <span>@PeriodDescription</span>
     </div>
     <div class="filters statistics-filters">
+        <PlayDurationPicker Value="@durationCategory" ValueChanged="OnDurationChanged" />
         <label>
             Periode
             <select @bind="period">

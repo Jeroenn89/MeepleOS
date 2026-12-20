@@ -34,6 +34,8 @@ public partial class Statistics
     private List<LineChartPoint> linePoints = [];
     private int chartVersion;
     private List<GameSessionResult> selectedSessions = [];
+    private List<GameSessionResult>? accessibleSessions;
+    private (int GameId, int PlayerId, DateOnly? From, DateOnly? To)? loadedSelection;
     private List<GameSessionResult> recentSessions = [];
     private HashSet<int> gamePhotoIds = [];
     private HashSet<int> playerPhotoIds = [];
@@ -47,6 +49,7 @@ public partial class Statistics
     private int week = ISOWeek.GetWeekOfYear(DateTime.Now);
     private int gameId;
     private int playerId;
+    private PlayDurationCategory durationCategory;
     private DateTime? from;
     private DateTime? to;
     private string? error;
@@ -94,7 +97,15 @@ public partial class Statistics
         await Apply();
     }
 
-    private async Task Apply()
+    private async Task OnDurationChanged(PlayDurationCategory category)
+    {
+        durationCategory = category;
+        await ApplyCore(reload: false);
+    }
+
+    private Task Apply() => ApplyCore(reload: true);
+
+    private async Task ApplyCore(bool reload)
     {
         try
         {
@@ -110,11 +121,17 @@ public partial class Statistics
                 _ => StatisticsPeriod.Create()
             };
 
-            selectedSessions = await Sessions.GetAllAsync(
-                gameId == 0 ? null : gameId,
-                playerId == 0 ? null : playerId,
-                selectedPeriod.From,
-                selectedPeriod.To);
+            var selection = (gameId, playerId, selectedPeriod.From, selectedPeriod.To);
+            if (reload || accessibleSessions is null || loadedSelection != selection)
+            {
+                accessibleSessions = await Sessions.GetAllAsync(
+                    gameId == 0 ? null : gameId,
+                    playerId == 0 ? null : playerId,
+                    selectedPeriod.From,
+                    selectedPeriod.To);
+                loadedSelection = selection;
+            }
+            selectedSessions = PlayDurationFilter.Apply(accessibleSessions, minutesByGame, durationCategory);
             if (!photoAvailabilityLoaded && selectedSessions.Count > 0)
             {
                 var gamePhotosTask = GamePhotos.GetAvailableEffectiveGameIdsAsync();
@@ -173,6 +190,7 @@ public partial class Statistics
         week = ISOWeek.GetWeekOfYear(DateTime.Now);
         gameId = 0;
         playerId = 0;
+        durationCategory = PlayDurationCategory.All;
         from = null;
         to = null;
         rankingSort = "wins";

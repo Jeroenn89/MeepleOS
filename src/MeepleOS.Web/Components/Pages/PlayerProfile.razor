@@ -48,6 +48,7 @@ else
         <p class="@(photoError ? "error" : "notice")" role="status">@photoMessage</p>
     }
 
+    <PlayDurationPicker Value="@durationCategory" ValueChanged="OnDurationChanged" />
     <section class="profile-metrics" aria-label="Spelercijfers">
         <div class="card profile-metric"><span>Gespeelde potjes</span><strong>@history.Count</strong></div>
         <div class="card profile-metric"><span>Overwinningen</span><strong>@wins</strong></div>

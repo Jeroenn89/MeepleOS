@@ -15,6 +15,9 @@ public partial class Sessions : IAsyncDisposable
     [Parameter, SupplyParameterFromQuery(Name = "withPlayerId")]
     public int? SelectedWithPlayerId { get; set; }
 
+    [Parameter, SupplyParameterFromQuery(Name = "duration")]
+    public string? SelectedDuration { get; set; }
+
     private List<GameSessionResult>? history;
     private HashSet<int> boardgamePhotoIds = [];
     private HashSet<int> playerPhotoIds = [];
@@ -22,6 +25,9 @@ public partial class Sessions : IAsyncDisposable
     [Inject] private IJSRuntime Js { get; set; } = null!;
     private int visibleCount = PageSize;
     private List<PlayedGame> games = [];
+    [Inject] private BoardgameService Boardgames { get; set; } = null!;
+    private Dictionary<int, int> minutesByGame = [];
+    private PlayDurationCategory durationCategory;
     private List<PlayerResult> players = [];
     private int gameId;
     private int playerId;
@@ -32,17 +38,22 @@ public partial class Sessions : IAsyncDisposable
     private bool queryInitialized;
     private int? appliedPlayerQuery;
     private int? appliedWithPlayerQuery;
+    private string? appliedDurationQuery;
     private static readonly CultureInfo DutchCulture = CultureInfo.GetCultureInfo("nl-NL");
 
     protected override void OnParametersSet()
     {
         if (queryInitialized && SelectedPlayerId == appliedPlayerQuery
-            && SelectedWithPlayerId == appliedWithPlayerQuery) return;
+            && SelectedWithPlayerId == appliedWithPlayerQuery
+            && SelectedDuration == appliedDurationQuery) return;
 
         queryInitialized = true;
         ResetVisible();
         appliedPlayerQuery = SelectedPlayerId;
         appliedWithPlayerQuery = SelectedWithPlayerId;
+        appliedDurationQuery = SelectedDuration;
+        durationCategory = Enum.TryParse<PlayDurationCategory>(SelectedDuration, true, out var category)
+            && Enum.IsDefined(category) ? category : PlayDurationCategory.All;
         playerId = SelectedPlayerId is > 0 ? SelectedPlayerId.Value : 0;
         withPlayerId = SelectedWithPlayerId is > 0 && SelectedWithPlayerId != SelectedPlayerId
             ? SelectedWithPlayerId.Value : 0;
@@ -66,6 +77,7 @@ public partial class Sessions : IAsyncDisposable
     private void ResetFilters()
     {
         gameId = 0;
+        durationCategory = PlayDurationCategory.All;
         playerId = 0;
         withPlayerId = 0;
         onlyWithNotes = false;
@@ -84,6 +96,7 @@ public partial class Sessions : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         history = await SessionService.GetAllAsync();
+        minutesByGame = (await Boardgames.GetAllAsync()).ToDictionary(game => game.Id, game => game.EstimatedMinutes);
         boardgamePhotoIds = await Photos.GetAvailableEffectiveGameIdsAsync();
         playerPhotoIds = await PlayerPhotos.GetAvailablePlayerIdsAsync();
         games = history.GroupBy(session => session.BoardGameId)
@@ -109,7 +122,8 @@ public partial class Sessions : IAsyncDisposable
     }
 
     private bool MatchesFilters(GameSessionResult session) =>
-        (gameId == 0 || session.BoardGameId == gameId)
+        PlayDurationFilter.Matches(minutesByGame.TryGetValue(session.BoardGameId, out var minutes) ? minutes : null, durationCategory)
+        && (gameId == 0 || session.BoardGameId == gameId)
         && (playerId == 0 || session.Players.Any(player => player.PlayerId == playerId))
         && (withPlayerId == 0 || session.Players.Any(player => player.PlayerId == withPlayerId))
         && (!onlyWithNotes || !string.IsNullOrWhiteSpace(session.Notes))
