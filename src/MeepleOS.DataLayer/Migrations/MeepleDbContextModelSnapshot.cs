@@ -200,6 +200,9 @@ namespace MeepleOS.DataLayer.Migrations
 
             modelBuilder.Entity("MeepleOS.DataLayer.Data.Models.Boardgame", b =>
                 {
+                    b.Property<string>("CreatedByAccountId")
+                        .HasColumnType("TEXT");
+
                     b.Property<byte[]>("DefaultPhoto")
                         .HasColumnType("BLOB");
 
@@ -208,11 +211,17 @@ namespace MeepleOS.DataLayer.Migrations
 
                     b.Property<string>("DefaultPhotoVersion")
                         .HasColumnType("TEXT");
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("EstimatedMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPublishedInCatalog")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("LowestScoreWins")
@@ -230,6 +239,10 @@ namespace MeepleOS.DataLayer.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedByAccountId");
+
+                    b.HasIndex("IsPublishedInCatalog", "Name");
 
                     b.ToTable("Boardgames");
                 });

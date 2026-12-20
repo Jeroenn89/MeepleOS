@@ -56,20 +56,18 @@ try
         await db.Database.MigrateAsync("20261208080000_AddAccountExpansionPhotos");
         db.Users.AddRange(new MeepleUser { Id = "owned-account", UserName = "owned" },
             new MeepleUser { Id = "other-account", UserName = "other" });
-        var oldGame = new Boardgame { Name = "Bestaand spel", MinPlayers = 2, EstimatedMinutes = 30 };
-        db.Boardgames.Add(oldGame);
-        db.GameExpansions.Add(new GameExpansion
-        {
-            BoardGame = oldGame, Name = "Bestaande uitbreiding", NormalizedName = "BESTAANDE UITBREIDING"
-        });
-        db.AccountBoardgames.AddRange(
-            new AccountBoardgame { AccountId = "owned-account", BoardGame = oldGame, IsOwned = true },
-            new AccountBoardgame { AccountId = "other-account", BoardGame = oldGame, IsOwned = false });
         await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO Boardgames (Id, Name, MinPlayers, EstimatedMinutes, LowestScoreWins) VALUES (999, 'Bestaand spel', 2, 30, 0)");
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO GameExpansions (BoardGameId, Name, NormalizedName) VALUES (999, 'Bestaande uitbreiding', 'BESTAANDE UITBREIDING')");
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO AccountBoardgames (AccountId, BoardGameId, IsOwned, PhotoMarginsChecked) VALUES ('owned-account', 999, 1, 0), ('other-account', 999, 0, 0)");
         await db.Database.MigrateAsync();
         var ownership = await db.AccountExpansions.OrderBy(x => x.AccountId).ToListAsync();
         Check(ownership.Count == 2 && !ownership[0].IsOwned && ownership[1].IsOwned,
             "migratie neemt bestaande bezitstatus per account van het basisspel over");
+        Check(!(await db.Boardgames.SingleAsync(x => x.Id == 999)).IsPublishedInCatalog
+            && (await db.Boardgames.SingleAsync(x => x.Id == 999)).CreatedByAccountId is null
+            && await db.AccountBoardgames.CountAsync(x => x.BoardGameId == 999) == 2,
+            "catalogusmigratie behoudt bestaande collecties en publiceert spellen niet automatisch");
     }
     var coverPixels = new byte[100 * 100 * 4];
     for (var y = 35; y < 65; y++)
@@ -488,12 +486,11 @@ try
     try { await unrelatedGames.AddToCollectionAsync(game.Id); }
     catch (ArgumentException) { deniedCollection = true; }
     Check(deniedCollection, "ongezien bordspel kan niet op ID worden geclaimd");
-    Check((await unrelatedGames.FindInCatalogAsync("testspel")) is { Id: var catalogId, IsOwned: false }
-        && catalogId == game.Id,
-        "algemene catalogus vindt een bestaande titel zonder eigenaar te tonen");
-    Check((await unrelatedGames.AddExistingToCollectionAsync("testspel")).Id == game.Id
+    Check(await unrelatedGames.FindInCatalogAsync("testspel") is null,
+        "ongepubliceerd spel is niet via de catalogus te vinden");
+    Check((await unrelatedGames.AddAsync("testspel", 2, 4, 50)).Id == game.Id
         && (await unrelatedGames.GetCollectionAsync()).Single().Id == game.Id,
-        "bestaand catalogusspel kan zonder online spelgegevens worden toegevoegd");
+        "bestaand spel wordt bij eigen invoer gekoppeld zonder dubbel record");
     await using (var db = await factory.CreateDbContextAsync())
         Check(await db.Boardgames.CountAsync() == 1, "catalogusspel blijft één record na tweede collectie");
     await using (var db = await factory.CreateDbContextAsync())
@@ -507,7 +504,7 @@ try
     var shared = await sessions.RecordAsync(game.Id, date.AddDays(3), [new(jeroen.Id), new(pallas.Id)], [pallas.Id]);
     Check((await roanSessions.GetAllAsync()).Count == oldRoanCount + 1, "nieuw potje zichtbaar bij beide accounts");
     Check((await roanGames.GetCollectionAsync()).Count == 0, "nieuw gedeeld potje geeft geen bezit");
-    var reused = await roanGames.AddAsync("testspel", 2, 4, 45);
+    var reused = await roanGames.AddAsync("testspel", 2, 4, 50);
     Check(reused.Id == game.Id && (await roanGames.GetCollectionAsync()).Single().Id == game.Id,
         "bestaand catalogusspel kan aan tweede collectie worden toegevoegd");
     await using (var db = await factory.CreateDbContextAsync())
@@ -516,7 +513,11 @@ try
     Check((await new StatisticsService(new GameSessionRepository(factory, roanContext), new PlayerRepository(factory, roanContext),
         new BoardgameRepository(factory, roanContext)).GetPlayStatisticsAsync()).TotalPlays == oldRoanCount + 1,
         "gedeeld potje telt eenmaal mee in Roans statistiek");
-    await boardgames.UpdateAsync(game.Id, JsonSerializer.SerializeToElement(new { lowestScoreWins = true }));
+    var deniedSharedRuleUpdate = false;
+    try { await boardgames.UpdateAsync(game.Id, JsonSerializer.SerializeToElement(new { lowestScoreWins = true })); }
+    catch (InvalidOperationException) { deniedSharedRuleUpdate = true; }
+    Check(deniedSharedRuleUpdate, "gewone collectiebeheerder kan algemene scoreregel van gedeeld spel niet wijzigen");
+    await new BoardgameCatalogService(factory, account).UpdateAsync(game.Id, game.Name, 2, 4, 50, null, true);
     Check((await boardgames.GetAllAsync()).Single(g => g.Id == game.Id).LowestScoreWins
         && (await roanGames.GetAllAsync()).Single(g => g.Id == game.Id).LowestScoreWins,
         "scoreregel van gedeeld bordspel is voor beide accounts bijgewerkt");
@@ -603,6 +604,42 @@ try
         "ongespeeld bordspel kan weer in bezit");
     await boardgames.DeleteAsync(unplayed.Id);
     var catalogOnly = await roanGames.AddAsync("Alleen bij Roan", 2, 4, 30);
+    var catalog = new BoardgameCatalogService(factory, account);
+    var roanCatalog = new BoardgameCatalogService(factory, roanContext);
+    Check((await catalog.GetAdminAsync("Alleen bij Roan", "all")).Items.Single().OriginName == "roan"
+        && (await catalog.FindOriginsAsync("ro")).Any(x => x.AccountId == "roan-account")
+        && (await catalog.GetAdminAsync(null, "all", originSearch: "roan")).Items.Any(x => x.Id == catalogOnly.Id)
+        && !(await catalog.GetAdminAsync(null, "all", originAccountId: "test-account")).Items.Any(x => x.Id == catalogOnly.Id),
+        "beheerder ziet herkomst en kan accounts typen en erop filteren");
+    Check(!(await catalog.GetPublishedAsync(null, null, null)).Items.Any(x => x.Id == catalogOnly.Id)
+        && (await catalog.GetAdminAsync(null, "unpublished")).Items.Any(x => x.Id == catalogOnly.Id),
+        "nieuw gebruikersspel is alleen zichtbaar voor catalogusbeheer");
+    try { await roanCatalog.SetPublishedAsync(catalogOnly.Id, true); throw new Exception("Gebruiker mocht publiceren."); }
+    catch (UnauthorizedAccessException) { }
+    await catalog.SetPublishedAsync(catalogOnly.Id, true);
+    Check((await roanCatalog.GetPublishedAsync("Alleen bij Roan", 2, 60)).Items.Single().Id == catalogOnly.Id,
+        "beheerder publiceert en gebruiker vindt het spel met filters");
+    Check((await catalog.GetPublishedAsync(null, null, null, collectionFilter: "missing")).Items.Any(x => x.Id == catalogOnly.Id)
+        && (await roanCatalog.GetPublishedAsync(null, null, null, collectionFilter: "owned")).Items.Any(x => x.Id == catalogOnly.Id),
+        "spelcatalogus filtert op eigen collectie");
+    Check(await catalog.AddToCollectionAsync(catalogOnly.Id) && !await catalog.AddToCollectionAsync(catalogOnly.Id)
+        && (await boardgames.GetCollectionAsync()).Any(x => x.Id == catalogOnly.Id),
+        "spel komt één keer in de eigen collectie en gebruikt het centrale record");
+    await boardgames.RemoveFromCollectionAsync(catalogOnly.Id);
+    Check(!(await boardgames.GetCollectionAsync()).Any(x => x.Id == catalogOnly.Id)
+        && (await roanGames.GetCollectionAsync()).Any(x => x.Id == catalogOnly.Id),
+        "spel kan direct uit de eigen collectie zonder andere accounts te raken");
+    await catalog.AddToCollectionAsync(catalogOnly.Id);
+    await catalog.UpdateAsync(catalogOnly.Id, "Alleen bij Roan", 2, 4, 35, "Gedeeld spel", false);
+    Check((await roanGames.GetByIdAsync(catalogOnly.Id))?.EstimatedMinutes == 35,
+        "centrale gegevens werken door in bestaande collectie");
+    await catalog.SetPublishedAsync(catalogOnly.Id, false);
+    Check(!(await catalog.GetPublishedAsync(null, null, null)).Items.Any(x => x.Id == catalogOnly.Id)
+        && (await roanGames.GetCollectionAsync()).Any(x => x.Id == catalogOnly.Id),
+        "verbergen behoudt bestaande collecties");
+    await boardgames.DeleteAsync(catalogOnly.Id);
+    Check((await roanGames.GetCollectionAsync()).Any(x => x.Id == catalogOnly.Id),
+        "verwijderen uit persoonlijke collectie behoudt andere accounts");
     Check((await boardgames.GetAllAsync()).All(x => x.Id != catalogOnly.Id)
         && (await defaults.GetCatalogAsync()).Any(x => x.Id == catalogOnly.Id),
         "beheerder ziet ook spellen buiten de eigen collectie in de catalogus");

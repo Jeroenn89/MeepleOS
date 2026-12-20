@@ -4,6 +4,14 @@ MeepleOS is een bordspellenapp voor het bijhouden van een collectie, spelers en 
 
 De website heeft pagina's voor bordspellen, uitbreidingen, spelers, potjes, statistieken en beheer. Accounts zien hun eigen collectie en gekoppelde potjes. De AI-chat en de losse consoleclient gebruiken MCP-tools om gegevens te lezen en te wijzigen. Gemini maakt een actieplan; de applicatie controleert dat plan voordat zij MCP-tools aanroept. Tavily kan ontbrekende spelinformatie en fotovoorstellen zoeken wanneer een API-sleutel is ingesteld.
 
+## Spelcatalogus en mijn collectie
+
+De **spelcatalogus** toont de bordspellen die een beheerder zichtbaar heeft gemaakt. Je kunt zoeken en filteren op spelersaantal, speelduur en of een spel al in je collectie staat. Met **+ Toevoegen aan mijn collectie** verschijnt een spel direct in **Mijn collectie** en is het beschikbaar voor potjes en de bestaande spelfuncties. Met **Verwijderen uit mijn collectie** kun je dit op dezelfde kaart ongedaan maken. De kaart blijft tijdens deze handeling op zijn plaats; de gekozen filters worden bij een nieuwe zoek- of filteractie opnieuw toegepast. Een spel kan niet dubbel worden toegevoegd.
+
+Gebruikers kunnen via **Bewerken** nog steeds zelf een bordspel invoeren. MeepleOS hergebruikt een bestaand spel wanneer naam én spelgegevens overeenkomen; anders wordt een nieuw centraal record aangemaakt. Zo blijven verschillende uitvoeringen mogelijk. Nieuwe spellen worden niet automatisch in de catalogus getoond. De beheerder ziet ze via **Admin → Spelcatalogus**, kan algemene gegevens aanpassen, en kan ze tonen of verbergen. Afbeeldingen worden met het bestaande fotobeheer aangepast.
+
+De tabel `Boardgames` bevat algemene spelgegevens, de catalogusstatus en bij nieuwe spellen het account dat het spel als eerste invoerde. In het adminoverzicht kun je op die herkomst zoeken door een accountnaam te typen en een suggestie te kiezen. Van oudere spellen is de herkomst niet betrouwbaar bekend; die krijgen **Onbekend**. `AccountBoardgames` koppelt een account aan een spel en heeft een unieke sleutel voor die combinatie. Persoonlijke foto's en bezit blijven bij die koppeling. Een spel uit de catalogus halen of uit een persoonlijke collectie verwijderen laat het centrale spel, andere collecties, uitbreidingen en gespeelde potjes bestaan. Bestaande spellen beginnen na de schema-upgrade ongepubliceerd; de beheerder kan ze gericht beoordelen.
+
 ## Technologie
 
 - **C# en .NET 10:** applicatiecode, services en MCP-server.

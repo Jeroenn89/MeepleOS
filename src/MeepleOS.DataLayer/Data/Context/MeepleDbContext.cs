@@ -79,6 +79,9 @@ public sealed class MeepleDbContext(DbContextOptions<MeepleDbContext> options) :
         modelBuilder.Entity<AccountGameSession>().HasOne(x => x.GameSession).WithMany().HasForeignKey(x => x.GameSessionId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<AccountGameSession>().HasIndex(x => x.GameSessionId);
         modelBuilder.Entity<Boardgame>().Property(x => x.Name).HasMaxLength(200);
+        modelBuilder.Entity<Boardgame>().Property(x => x.Description).HasMaxLength(4000);
+        modelBuilder.Entity<Boardgame>().HasIndex(x => new { x.IsPublishedInCatalog, x.Name });
+        modelBuilder.Entity<Boardgame>().HasIndex(x => x.CreatedByAccountId);
         modelBuilder.Entity<Player>().Property(x => x.Name).HasMaxLength(200);
         modelBuilder.Entity<Player>().Property(x => x.NormalizedName).HasMaxLength(200);
         modelBuilder.Entity<Player>().HasIndex(x => x.NormalizedName);

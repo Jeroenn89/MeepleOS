@@ -25,7 +25,7 @@ public sealed class BoardgameTools(BoardgameService boardgames)
     [McpServerTool(Name = "add_existing_boardgame_to_collection"), Description("Voeg een bestaande catalogustitel op exacte naam toe aan de collectie van het ingelogde account.")]
     public Task<BoardgameResult> AddExistingBoardgameToCollection(string name) => boardgames.AddExistingToCollectionAsync(name);
 
-    [McpServerTool(Name = "add_boardgame_to_collection"), Description("Voeg een eerder gespeeld bordspel toe aan de persoonlijke collectie van het ingelogde account.")]
+    [McpServerTool(Name = "add_boardgame_to_collection"), Description("Voeg een eerder gespeeld of gepubliceerd bordspel toe aan de persoonlijke collectie van het ingelogde account.")]
     public Task<BoardgameResult> AddBoardgameToCollection(int id) => boardgames.AddToCollectionAsync(id);
 
     [McpServerTool(Name = "update_boardgame"), Description("Wijzig velden via changes. Laat maxPlayers weg om het te behouden; maxPlayers: null verwijdert een vast maximum wanneer de gebruiker aangeeft dat het spel geen maximum heeft.")]
@@ -33,6 +33,6 @@ public sealed class BoardgameTools(BoardgameService boardgames)
         boardgames.UpdateAsync(id, changes);
 
     [McpServerTool(Name = "delete_boardgame", Destructive = true),
-     Description("VERWIJDER een bordspel definitief. Vraag vooraf bevestiging. Potjes met dit bordspel blokkeren verwijdering.")]
+     Description("Verwijder een bordspel uit de collectie van dit account. Het centrale spel, andere collecties en potjes blijven bestaan. Vraag vooraf bevestiging.")]
     public Task<bool> DeleteBoardgame(int id) => boardgames.DeleteAsync(id);
 }

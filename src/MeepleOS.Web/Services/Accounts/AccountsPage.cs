@@ -88,6 +88,7 @@ internal static class AccountsPage
                   <a class="{{userTab}}" href="/admin" {{(!showActivity ? "aria-current=\"page\"" : "")}}><svg aria-hidden="true"><use href="#icon-users"/></svg> Gebruikersbeheer</a>
                   <a class="{{logTab}}" href="/admin?tab=activity" {{(showActivity ? "aria-current=\"page\"" : "")}}><svg aria-hidden="true"><use href="#icon-log"/></svg> MCP-activiteitenlog</a>
                   <a href="/admin/photos">Bordspelfoto's</a>
+                  <a href="/admin/catalog">Spelcatalogus</a>
                   <a href="/admin/expansion-photos">Uitbreidingsfoto's</a>
                 </nav>
                 {{message}}

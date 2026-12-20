@@ -54,6 +54,7 @@ builder.Services.AddScoped<IGameExpansionRepository, GameExpansionRepository>();
 builder.Services.AddScoped<IPlayerRepository, PlayerRepository>();
 builder.Services.AddScoped<IGameSessionRepository, GameSessionRepository>();
 builder.Services.AddScoped<BoardgameService>();
+builder.Services.AddScoped<BoardgameCatalogService>();
 builder.Services.AddScoped<GameExpansionService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<PlayerPhotoService>();

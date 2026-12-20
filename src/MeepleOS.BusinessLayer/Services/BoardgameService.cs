@@ -4,7 +4,7 @@ using MeepleOS.BusinessLayer.Repositories;
 namespace MeepleOS.BusinessLayer.Services;
 
 public sealed record BoardgameResult(int Id, string Name, int MinPlayers, int? MaxPlayers, int EstimatedMinutes,
-    bool IsOwned = true, bool LowestScoreWins = false);
+    bool IsOwned = true, bool LowestScoreWins = false, string? Description = null);
 
 public sealed class BoardgameService(IBoardgameRepository boardgames)
 {
@@ -39,7 +39,8 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
     {
         var game = await FindInCatalogAsync(name)
             ?? throw new ArgumentException("Dit bordspel staat niet in de algemene catalogus.", nameof(name));
-        return await boardgames.AddAsync(game.Name, game.MinPlayers, game.MaxPlayers, game.EstimatedMinutes, game.LowestScoreWins);
+        return await boardgames.AddToCollectionAsync(game.Id)
+            ?? throw new ArgumentException("Dit bordspel staat niet meer in de algemene catalogus.", nameof(name));
     }
 
     public async Task<BoardgameResult> AddToCollectionAsync(int id)
@@ -128,12 +129,6 @@ public sealed class BoardgameService(IBoardgameRepository boardgames)
 
         if (await boardgames.GetByIdAsync(id) is null)
             throw new ArgumentException("Het bordspel bestaat niet.", nameof(id));
-
-        if (await boardgames.HasSessionsAsync(id))
-            throw new InvalidOperationException("Dit bordspel kan niet worden verwijderd: er zijn gespeelde potjes aan gekoppeld.");
-
-        if (await boardgames.HasExpansionsAsync(id))
-            throw new InvalidOperationException("Dit bordspel kan niet worden verwijderd: er zijn uitbreidingen aan gekoppeld.");
 
         return await boardgames.DeleteAsync(id);
     }

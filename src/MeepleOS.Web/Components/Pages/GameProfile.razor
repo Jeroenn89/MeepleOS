@@ -40,6 +40,7 @@ else
                     <span>@(game.LowestScoreWins ? "Laagste score wint" : "Hoogste score wint")</span>
                     <span>@expansions.Count @(expansions.Count == 1 ? "uitbreiding" : "uitbreidingen")</span>
                 </div>
+                @if (!string.IsNullOrWhiteSpace(game.Description)) { <p>@game.Description</p> }
             </div>
         </div>
         <div class="game-profile-actions">

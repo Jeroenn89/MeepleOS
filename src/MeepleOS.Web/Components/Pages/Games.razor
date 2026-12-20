@@ -4,12 +4,13 @@
 @inject GameSessionService SessionService
 @inject BoardgamePhotoService Photos
 <PageTitle>Collectie · MeepleOS</PageTitle>
-<h1>Collectie</h1>
+<h1>Mijn collectie</h1>
 <nav class="collection-kind-tabs" aria-label="Collectieonderdelen">
     <a class="selected" aria-current="page" href="/games">Bordspellen</a>
     <a href="/expansions">Uitbreidingen</a>
+    <a class="collection-catalog-link" href="/catalog">Spelcatalogus</a>
 </nav>
-<div class="filters game-collection-filters">
+<div class="catalog-toolbar game-collection-filters">
     <label>
         Zoeken
         <input @bind="search" @bind:event="oninput" @bind:after="ResetVisible" placeholder="Naam bordspel?" />

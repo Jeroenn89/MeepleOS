@@ -70,7 +70,7 @@ internal static class WebPhotoEndpoints
             if (metadata is null || !metadata.HasPhoto || metadata.PhotoContentType is null)
             {
                 var fallback = await db.Boardgames.AsNoTracking()
-                    .Where(x => x.Id == boardGameId && (context.User.IsInRole("Admin")
+                    .Where(x => x.Id == boardGameId && (x.IsPublishedInCatalog || context.User.IsInRole("Admin")
                         || db.AccountBoardgames.Any(a => a.AccountId == accountId && a.BoardGameId == x.Id)
                         || db.SessionPlayers.Any(p => p.Player.AccountId == accountId && p.GameSession.BoardGameId == x.Id)))
                     .Select(x => new { x.DefaultPhoto, x.DefaultPhotoContentType, x.DefaultPhotoVersion })
